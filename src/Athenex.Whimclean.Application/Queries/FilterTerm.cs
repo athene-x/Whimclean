@@ -1,13 +1,14 @@
 namespace Athenex.Whimclean.Application.Queries;
 
 /// <summary>
-/// One normalized field comparison of a list or facet query. The field is
+/// One normalized field comparison of a list or facet query, and the
+/// leaf of a <see cref="FilterNode" /> expression. The field is
 /// stored trimmed; values are stored verbatim so comparisons against data
 /// with significant whitespace remain possible. Single-value operators
 /// compare against <see cref="Value" />; <see cref="FilterOperator.In" />
 /// matches any of <see cref="Values" />.
 /// </summary>
-public sealed record FilterTerm
+public sealed record FilterTerm : FilterNode
 {
     /// <summary>
     /// Largest accepted number of values for an
@@ -109,6 +110,15 @@ public sealed record FilterTerm
     /// multi-value terms.
     /// </summary>
     public FilterOperator Operator { get; }
+
+    /// <inheritdoc />
+    public override IEnumerable<FilterTerm> Terms => [this];
+
+    /// <inheritdoc />
+    public override int Depth => 0;
+
+    /// <inheritdoc />
+    public override bool HasDisjunction => false;
 
     /// <summary>
     /// Compares by field, operator, and value sequence, replacing the

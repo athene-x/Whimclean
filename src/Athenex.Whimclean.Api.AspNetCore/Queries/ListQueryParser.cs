@@ -22,6 +22,11 @@ namespace Athenex.Whimclean.Api.AspNetCore.Queries;
 /// </summary>
 public static class ListQueryParser
 {
+    /// <summary>
+    /// Longest accepted <c>filter</c> expression, in characters.
+    /// </summary>
+    public const int MaximumFilterLength = 1000;
+
     private const char PartSeparator = ':';
     private const char ListSeparator = ',';
     private const char DescendingPrefix = '-';
@@ -43,6 +48,9 @@ public static class ListQueryParser
 
     private static readonly string SupportedOperators = string.Join(", ", Operators.Keys);
 
+    internal const string BothFilterFormsError =
+        "Supply either 'filter' or 'filters', not both.";
+
     /// <summary>
     /// Parses every raw value into a validated
     /// <see cref="ListQueryOptions" />.
@@ -60,6 +68,103 @@ public static class ListQueryParser
         int page = ListQueryOptions.DefaultPage,
         int size = ListQueryOptions.DefaultSize) =>
         new(searchTerm, ParseSort(sort), ParseFilters(filters), page, size);
+
+    /// <summary>
+    /// Parses every raw value into a validated
+    /// <see cref="ListQueryOptions" />, reading the filter from either
+    /// the repeated <paramref name="filters" /> values or the single
+    /// <paramref name="filter" /> expression.
+    /// </summary>
+    /// <param name="searchTerm">Free text to search for.</param>
+    /// <param name="sort">Comma-separated sort expression.</param>
+    /// <param name="filters">Filters as <c>field:operator:value</c>.</param>
+    /// <param name="filter">A filter expression for <paramref name="filterParser" />.</param>
+    /// <param name="page">One-based page number.</param>
+    /// <param name="size">Items per page.</param>
+    /// <param name="filterParser">
+    /// Parser of <paramref name="filter" />;
+    /// <see cref="ODataFilterParser" /> when <see langword="null" />.
+    /// </param>
+    /// <exception cref="FormatException">
+    /// A sort or filter value is malformed, or both
+    /// <paramref name="filters" /> and <paramref name="filter" /> were
+    /// supplied.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The parsed values violate a <see cref="ListQueryOptions" /> limit.
+    /// </exception>
+    public static ListQueryOptions Parse(
+        string? searchTerm,
+        string? sort,
+        IEnumerable<string>? filters,
+        string? filter,
+        int page = ListQueryOptions.DefaultPage,
+        int size = ListQueryOptions.DefaultSize,
+        IFilterParser? filterParser = null)
+    {
+        if (string.IsNullOrWhiteSpace(filter))
+        {
+            return Parse(searchTerm, sort, filters, page, size);
+        }
+
+        if (filters?.Any() == true)
+        {
+            throw new FormatException(BothFilterFormsError);
+        }
+
+        if (!TryParseFilterExpression(filter, filterParser, out var node, out var error))
+        {
+            throw new FormatException(error);
+        }
+
+        return ListQueryOptions.WithFilter(searchTerm, ParseSort(sort), node, page, size);
+    }
+
+    /// <summary>
+    /// Attempts to parse a <c>filter</c> expression with
+    /// <paramref name="filterParser" /> (<see cref="ODataFilterParser" />
+    /// when <see langword="null" />) and checks it against
+    /// <see cref="MaximumFilterLength" />,
+    /// <see cref="ListQueryOptions.MaximumFilterTerms" /> and
+    /// <see cref="ListQueryOptions.MaximumFilterDepth" />, returning a
+    /// human-readable <paramref name="error" /> on failure. Blank input
+    /// succeeds with a <see langword="null" /> <paramref name="node" />.
+    /// </summary>
+    public static bool TryParseFilterExpression(
+        string? filter,
+        IFilterParser? filterParser,
+        out FilterNode? node,
+        [NotNullWhen(false)] out string? error)
+    {
+        node = null;
+
+        if (filter?.Length > MaximumFilterLength)
+        {
+            error = $"Filter cannot exceed {MaximumFilterLength} characters.";
+            return false;
+        }
+
+        if (!(filterParser ?? ODataFilterParser.Instance).TryParse(filter, out var parsed, out error))
+        {
+            return false;
+        }
+
+        if (parsed is not null && parsed.Terms.Count() > ListQueryOptions.MaximumFilterTerms)
+        {
+            error = $"Filter cannot contain more than {ListQueryOptions.MaximumFilterTerms} comparisons.";
+            return false;
+        }
+
+        if (parsed is not null && parsed.Depth > ListQueryOptions.MaximumFilterDepth)
+        {
+            error = $"Filter cannot nest groups deeper than {ListQueryOptions.MaximumFilterDepth} levels.";
+            return false;
+        }
+
+        node = parsed;
+        error = null;
+        return true;
+    }
 
     /// <summary>
     /// Parses each raw filter with <see cref="ParseFilter" />; a

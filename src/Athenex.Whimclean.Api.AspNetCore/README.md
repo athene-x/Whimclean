@@ -172,10 +172,11 @@ if (!result.IsValid)
 | `searchTerm` | Free text matched by the endpoint's search fields | none |
 | `sort` | Comma-separated field names, `-` prefix for descending | none |
 | `filters` | Repeated `field:operator:value` entries | none |
+| `filter` | One expression with `and`, `or` and parentheses, instead of `filters` | none |
 | `page` | One-based page number | `1` |
 | `size` | Items per page | `10` |
 
-`ListQueryParser` in `Athenex.Whimclean.Api.AspNetCore.Queries` turns these raw values into `ListQueryOptions`. `sort` is a comma-separated list of field names with a `-` prefix for descending; each `filters` entry is `field:operator:value` with the operators `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `cn` (contains), `sw`, `ew` and `in` (comma-separated values); operator codes are case-insensitive. `Parse`, `ParseSort` and `ParseFilters` throw `FormatException` on bad input; `TryParseFilter` and `TryParseSort` report a readable error without throwing, which `ListQueryRequestValidator<TRequest>` uses.
+`ListQueryParser` in `Athenex.Whimclean.Api.AspNetCore.Queries` turns these raw values into `ListQueryOptions`. `sort` is a comma-separated list of field names with a `-` prefix for descending; each `filters` entry is `field:operator:value` with the operators `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `cn` (contains), `sw`, `ew` and `in` (comma-separated values); operator codes are case-insensitive. `Parse`, `ParseSort` and `ParseFilters` throw `FormatException` on bad input; `TryParseFilter` and `TryParseSort` report a readable error without throwing, which `ListQueryRequestValidator<TRequest>` uses. The `filter` expression is described under [Filter expressions](#filter-expressions).
 
 ### Defining the request and validator
 
@@ -216,9 +217,12 @@ Minimal API binding keeps each repeated `filters` value whole, so a comma-separa
 
 The base validator rejects:
 
-- malformed `sort` and `filters` values;
+- malformed `sort`, `filters` and `filter` values;
+- a request that sends both `filters` and `filter`;
 - `page` below 1, and `size` outside 1 to `ListQueryOptions.MaximumSize`;
 - more than `ListQueryOptions.MaximumFilters` filters;
+- a `filter` expression longer than `ListQueryParser.MaximumFilterLength` characters, with more than `ListQueryOptions.MaximumFilterTerms` comparisons, or nested deeper than `ListQueryOptions.MaximumFilterDepth` groups;
+- an `or` in a `filter` expression that the endpoint has not allowed;
 - a `searchTerm` longer than `ListQueryOptions.MaximumSearchLength`.
 
 The allow-lists add endpoint-specific rules:
@@ -229,8 +233,52 @@ The allow-lists add endpoint-specific rules:
 | `AllowFilterField(field, params operators)` | The field may be filtered with the given operators (`Equal` and `In` when none are given) and any value. |
 | `AllowFilterField(field, isValidValue, params operators)` | Same, accepting only values for which the predicate returns `true`. |
 | `AllowEnumFilterField<TEnum>(field, params operators)` | Same, accepting the members of `TEnum` case-insensitively. |
+| `AllowOrWithin(params string[] fields)` | A `filter` expression may join comparisons of the same field with `or`, for each field given. |
+| `AllowOrAcross(params string[] fields)` | A `filter` expression may join comparisons of any of these fields with `or`, across the fields and within each. Takes at least two fields. |
 
 Once any filter field is allowed, filters naming other fields are rejected. Without an allow-list every field passes and the query ignores what it does not know. Rejections name the offending field, operator or value, for example `Sort field 'email' is not supported.`
+
+### Filter expressions
+
+Repeated `filters` values are always joined with `and`. When an endpoint needs `or`, the client sends one `filter` expression instead, in a subset of the OData `$filter` grammar. A request uses one form or the other.
+
+```
+?filter=(status eq 'Active' or status eq 'Suspended') and age ge 18
+```
+
+| Part | Accepted |
+| --- | --- |
+| Comparisons | `eq`, `ne`, `gt`, `ge`, `lt`, `le` |
+| Text functions | `contains(field,'text')`, `startswith(field,'text')`, `endswith(field,'text')` |
+| Logic | `and`, `or` and parentheses; `and` binds tighter than `or` |
+| Text values | Single-quoted, with `''` for a quote inside the text |
+| Bare values | Numbers, `true`, `false`, GUIDs, dates (`2026-01-31`) and date-times (`2026-01-31T08:00:00Z`) |
+| Rejected | `in`, `not`, `null`, arithmetic and every other function |
+
+Keywords are case-insensitive. A `+` in a date-time offset must be sent as `%2B`. An expression holds at most 1,000 characters, 20 comparisons and 3 levels of nested groups; `(a or b) and c` has two levels.
+
+The field allow-list applies to every comparison in the expression, with the same operators and value checks as `filters`. Every `or` is rejected until the validator allows it:
+
+```csharp
+public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembersRequest>
+{
+    public ListMembersValidator()
+    {
+        AllowEnumFilterField<MemberStatus>("status", FilterOperator.Equal);
+        AllowFilterField("assignee", value => Guid.TryParse(value, out _), FilterOperator.Equal);
+        AllowFilterField("leader", value => Guid.TryParse(value, out _), FilterOperator.Equal);
+
+        AllowOrWithin("status");
+        AllowOrAcross("assignee", "leader");
+    }
+}
+```
+
+With this validator `status eq 'Active' or status eq 'Suspended'` and `assignee eq <id> or leader eq <id>` pass, and `status eq 'Active' or assignee eq <id>` is rejected with `Filter cannot join 'assignee', 'status' with 'or'.`
+
+`ToListQueryOptions()` puts the expression in `ListQueryOptions.Filter` as a tree of `FilterTerm` and `FilterGroup` nodes. While the expression only uses `and`, `ListQueryOptions.Filters` still lists its comparisons, so a query written for `filters` handles it unchanged. Once it holds an `or`, `Filters` throws `InvalidOperationException` and the query must apply `Filter`; `ApplyFilter` in `Athenex.Whimclean.Infrastructure.EntityFrameworkCore` does that. Allow `or` in the validator only for endpoints whose query reads `Filter`.
+
+The syntax sits behind `IFilterParser`, and `ODataFilterParser.Instance` is the default. To accept another syntax, implement the interface and override `GetFilterParser()` on the request class; the validator rules, `ListQueryOptions` and the query stay the same. Outside a request, `ListQueryParser.Parse(searchTerm, sort, filters, filter, page, size, filterParser)` does the same parsing and throws `FormatException`, and `TryParseFilterExpression` reports the error without throwing.
 
 ## Error responses
 

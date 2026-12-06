@@ -22,6 +22,8 @@ public abstract class ListQueryRequestValidator<TRequest> : AbstractValidator<TR
     private readonly Dictionary<string, FilterFieldRule> _filterFields =
         new(StringComparer.Ordinal);
 
+    private readonly List<HashSet<string>> _orFieldSets = [];
+
     private HashSet<string>? _sortFields;
 
     /// <summary>
@@ -75,30 +77,148 @@ public abstract class ListQueryRequestValidator<TRequest> : AbstractValidator<TR
                     return;
                 }
 
-                if (_filterFields.Count == 0)
-                {
-                    return;
-                }
-
-                if (!_filterFields.TryGetValue(term.Field, out var rule))
-                {
-                    context.AddFailure($"Filter field '{term.Field}' is not supported.");
-                    return;
-                }
-
-                if (!rule.Operators.Contains(term.Operator))
-                {
-                    context.AddFailure(
-                        $"Filter operator '{term.Operator}' is not supported for field '{term.Field}'.");
-                    return;
-                }
-
-                foreach (var value in term.Values.Where(value => !rule.IsValidValue(value)))
-                {
-                    context.AddFailure(
-                        $"Filter value '{value}' is not valid for field '{term.Field}'.");
-                }
+                ValidateTerm(term, context);
             });
+
+        RuleFor(request => request.Filter)
+            .Custom((filter, context) =>
+            {
+                if (string.IsNullOrWhiteSpace(filter))
+                {
+                    return;
+                }
+
+                var request = context.InstanceToValidate;
+
+                if (request.Filters is { Length: > 0 })
+                {
+                    context.AddFailure(ListQueryParser.BothFilterFormsError);
+                    return;
+                }
+
+                if (!ListQueryParser.TryParseFilterExpression(
+                        filter,
+                        request.GetFilterParser(),
+                        out var node,
+                        out var error))
+                {
+                    context.AddFailure(error);
+                    return;
+                }
+
+                if (node is null)
+                {
+                    return;
+                }
+
+                foreach (var term in node.Terms)
+                {
+                    ValidateTerm(term, context);
+                }
+
+                ValidateDisjunctions(node, context);
+            });
+    }
+
+    private void ValidateTerm(FilterTerm term, ValidationContext<TRequest> context)
+    {
+        if (_filterFields.Count == 0)
+        {
+            return;
+        }
+
+        if (!_filterFields.TryGetValue(term.Field, out var rule))
+        {
+            context.AddFailure($"Filter field '{term.Field}' is not supported.");
+            return;
+        }
+
+        if (!rule.Operators.Contains(term.Operator))
+        {
+            context.AddFailure(
+                $"Filter operator '{term.Operator}' is not supported for field '{term.Field}'.");
+            return;
+        }
+
+        foreach (var value in term.Values.Where(value => !rule.IsValidValue(value)))
+        {
+            context.AddFailure(
+                $"Filter value '{value}' is not valid for field '{term.Field}'.");
+        }
+    }
+
+    private void ValidateDisjunctions(FilterNode node, ValidationContext<TRequest> context)
+    {
+        if (node is not FilterGroup group)
+        {
+            return;
+        }
+
+        if (group.Logic == FilterLogic.Or)
+        {
+            var fields = group.Terms
+                .Select(term => term.Field)
+                .ToHashSet(StringComparer.Ordinal);
+
+            if (!_orFieldSets.Exists(allowed => fields.IsSubsetOf(allowed)))
+            {
+                var names = string.Join(", ", fields.Order(StringComparer.Ordinal).Select(field => $"'{field}'"));
+                context.AddFailure($"Filter cannot join {names} with 'or'.");
+                return;
+            }
+        }
+
+        foreach (var child in group.Children)
+        {
+            ValidateDisjunctions(child, context);
+        }
+    }
+
+    /// <summary>
+    /// Lets a <see cref="ListQueryRequest.Filter" /> expression join
+    /// comparisons of the same field with <c>or</c>, for each of
+    /// <paramref name="fields" />: <c>status eq 'A' or status eq 'B'</c>.
+    /// Without a call every <c>or</c> is rejected. The query must then
+    /// read <see cref="ListQueryOptions.Filter" /> rather than
+    /// <see cref="ListQueryOptions.Filters" />.
+    /// </summary>
+    protected void AllowOrWithin(params string[] fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+
+        foreach (var field in fields)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(field, nameof(fields));
+            _orFieldSets.Add(new HashSet<string>(StringComparer.Ordinal) { field });
+        }
+    }
+
+    /// <summary>
+    /// Lets a <see cref="ListQueryRequest.Filter" /> expression join
+    /// comparisons of any of <paramref name="fields" /> with <c>or</c>,
+    /// across those fields and within each:
+    /// <c>assignee eq 1 or leader eq 1</c>. An <c>or</c> that reaches a
+    /// field outside the set is still rejected. The query must then read
+    /// <see cref="ListQueryOptions.Filter" /> rather than
+    /// <see cref="ListQueryOptions.Filters" />.
+    /// </summary>
+    protected void AllowOrAcross(params string[] fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+
+        if (fields.Length < 2)
+        {
+            throw new ArgumentException(
+                "At least two fields are required.",
+                nameof(fields));
+        }
+
+        foreach (var field in fields)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(field, nameof(fields));
+        }
+
+        _orFieldSets.Add(new HashSet<string>(fields, StringComparer.Ordinal));
     }
 
     /// <summary>

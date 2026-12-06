@@ -194,6 +194,26 @@ public async ValueTask<OffsetPagedResult<TenantResponse>> ListAsync(ListQueryOpt
 - `Page` นำ `Offset` และ `Size` ไปใช้กับ query ที่เรียงลำดับแล้ว `ToPage` ห่อรายการที่ materialize แล้วด้วยหมายเลขหน้า ขนาดหน้า และจำนวนรวม
 - `EnumFilter` จาก package Application แปลงค่าของ filter เป็นสมาชิกของ enum โดยข้ามชื่อที่ไม่รู้จักซึ่ง validator ปฏิเสธไปแล้ว
 
+### filter ที่มี `or`
+
+loop บน `options.Filters` บีบ query ทีละการเปรียบเทียบ จึงแสดงได้แค่ `and` เมื่อ endpoint อนุญาต `or` ใน expression ของ `filter` ค่า `options.Filters` จะ throw สำหรับ request แบบนั้น ให้ใช้ `ApplyFilter` กับ `options.Filter` แทน โดยคืน predicate ของการเปรียบเทียบทีละตัว:
+
+```csharp
+query = query.ApplyFilter(options.Filter, term => (term.Field, term.Operator) switch
+{
+    ("status", FilterOperator.Equal) when EnumFilter.TryParse<MemberStatus>(term.Value, out var status)
+        => member => member.Status == status,
+    ("assignee", FilterOperator.Equal) when Guid.TryParse(term.Value, out var id)
+        => member => member.AssigneeId == id,
+    _ => null
+});
+```
+
+- `ApplyFilter` เชื่อม predicate ด้วย `&&` และ `||` ตาม group ของ expression แล้วเพิ่ม `Where` หนึ่งครั้ง ถ้า filter เป็น `null` query จะไม่ถูกแตะ
+- รองรับ request ที่ใช้ `filters` หรือ expression ที่มีแค่ `and` ด้วย จึงใช้แทน loop ได้เลย ไม่ต้องเขียนคู่กัน
+- เมื่อฟังก์ชันคืน `null` สำหรับการเปรียบเทียบใด `ApplyFilter` จะ throw `NotSupportedException` เพราะการข้ามข้างหนึ่งของ `or` จะคืนแถวที่ client ไม่ได้ขอ ให้ allow-list ของ validator ตรงกับฟิลด์และ operator ที่ฟังก์ชันรู้จักเสมอ
+- `FilterPredicate.Build` คืน `Expression<Func<T, bool>>` ที่ประกอบแล้ว เมื่อต้องการตัว predicate เอง predicate ถูก inline บน parameter ตัวเดียว ผลลัพธ์จึงแปลเป็น SQL ได้เหมือน lambda ที่เขียนเอง
+
 ## นำ migration ไปใช้จาก image ของแอปพลิเคชัน
 
 ```csharp

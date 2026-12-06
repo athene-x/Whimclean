@@ -376,6 +376,64 @@ var items = await OrderSort
 return items.ToPage(options, totalItems);
 ```
 
+#### filter expression ที่มี `and` / `or`
+
+นอกจากค่า `filters` ที่ส่งซ้ำได้ list request ยังรับ `filter` หนึ่งค่าเป็น expression ตามไวยากรณ์ส่วนหนึ่งของ OData `$filter` คำขอหนึ่งใช้ได้รูปแบบเดียว ถ้าส่งทั้งสองแบบจะถูกปฏิเสธ
+
+```
+?filter=(status eq 'Active' or status eq 'Suspended') and age ge 18
+```
+
+| ส่วน | ที่รับ |
+| --- | --- |
+| การเปรียบเทียบ | `eq`, `ne`, `gt`, `ge`, `lt`, `le` |
+| ฟังก์ชันข้อความ | `contains(field,'text')`, `startswith(field,'text')`, `endswith(field,'text')` |
+| ตรรกะ | `and`, `or` และวงเล็บ โดย `and` ผูกแน่นกว่า `or` |
+| ค่าข้อความ | อยู่ใน single quote และใช้ `''` แทน quote ในข้อความ |
+| ค่าที่ไม่ต้องมี quote | ตัวเลข, `true`, `false`, GUID, วันที่ (`2026-01-31`) และวันเวลา (`2026-01-31T08:00:00Z`) |
+| ไม่รับ | `in`, `not`, `null`, การคำนวณ และฟังก์ชันอื่นทั้งหมด |
+
+keyword ไม่สนตัวพิมพ์เล็กใหญ่ เครื่องหมาย `+` ใน offset ของวันเวลาต้องส่งเป็น `%2B` expression หนึ่งตัวยาวได้ไม่เกิน 1,000 ตัวอักษร มีการเปรียบเทียบได้ไม่เกิน 20 ตัว และซ้อนกลุ่มได้ไม่เกิน 3 ชั้น
+
+allow-list ของ field ใน validator ใช้กับการเปรียบเทียบทุกตัวใน expression ส่วน `or` จะถูกปฏิเสธจนกว่า endpoint จะประกาศอนุญาต
+
+```csharp
+public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembersRequest>
+{
+    public ListMembersValidator()
+    {
+        AllowEnumFilterField<MemberStatus>("status", FilterOperator.Equal);
+        AllowFilterField("assignee", value => Guid.TryParse(value, out _), FilterOperator.Equal);
+        AllowFilterField("leader", value => Guid.TryParse(value, out _), FilterOperator.Equal);
+
+        AllowOrWithin("status");
+        AllowOrAcross("assignee", "leader");
+    }
+}
+```
+
+| method | ผล |
+| --- | --- |
+| `AllowOrWithin(params fields)` | การเปรียบเทียบของ field เดียวกันต่อกันด้วย `or` ได้ สำหรับแต่ละ field ที่ระบุ |
+| `AllowOrAcross(params fields)` | การเปรียบเทียบของ field ในชุดนี้ต่อกันด้วย `or` ได้ ทั้งข้าม field และภายใน field เดียวกัน |
+
+expression ไปถึง query ในรูป `ListQueryOptions.Filter` ซึ่งเป็นต้นไม้ของ `FilterTerm` (การเปรียบเทียบ) และ `FilterGroup` endpoint ที่อนุญาต `or` ใช้ `ApplyFilter` โดยให้ predicate ของการเปรียบเทียบทีละตัว
+
+```csharp
+query = query.ApplyFilter(options.Filter, term => (term.Field, term.Operator) switch
+{
+    ("status", FilterOperator.Equal) when EnumFilter.TryParse<MemberStatus>(term.Value, out var status)
+        => member => member.Status == status,
+    ("assignee", FilterOperator.Equal) when Guid.TryParse(term.Value, out var id)
+        => member => member.AssigneeId == id,
+    _ => null
+});
+```
+
+`ApplyFilter` โยน `NotSupportedException` เมื่อฟังก์ชันคืน `null` เพราะการข้ามการเปรียบเทียบจะเปลี่ยนผลของ `or` ส่วน `ListQueryOptions.Filters` ยังคืนรายการการเปรียบเทียบตราบที่ expression ใช้แค่ `and` query ที่อ่านค่านี้อยู่จึงทำงานต่อได้ และจะโยน exception เมื่อ expression มี `or`
+
+ไวยากรณ์อยู่หลัง `IFilterParser` ถ้าต้องการรับไวยากรณ์อื่นให้ override `GetFilterParser()` ใน request class โดย validator, `ListQueryOptions` และ query ไม่ต้องเปลี่ยน
+
 ### pagination
 
 ```csharp

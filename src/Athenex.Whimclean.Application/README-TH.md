@@ -62,6 +62,30 @@ infrastructure ควรแปลงเฉพาะชื่อฟิลด์�
 
 `FacetQueryOptions` ให้ input ที่มีขอบเขตแบบเดียวกันสำหรับ query ค่าที่ไม่ซ้ำหรือ facet; `limit` ของมันจำกัดจำนวนค่าที่ facet หนึ่งคืนได้ (default 100 สูงสุด 1000) `FilterTerm` ยังรองรับการเปรียบเทียบ `NotEqual`, `Contains`, `StartsWith`, `EndsWith` และ `In` แบบหลายค่า (สูงสุด 25 ค่า); ค่าของ filter ถูกส่งผ่านตามเดิมทุกตัวอักษร ข้อมูลที่ช่องว่างมีความหมายจึงยังจับคู่ได้
 
+### filter expression
+
+`filters` ของ constructor ถูกเชื่อมด้วย `and` ส่วน filter ที่ต้องการ `or` เป็นต้นไม้ของ `FilterNode` โดย `FilterTerm` คือการเปรียบเทียบหนึ่งตัว และ `FilterGroup` เชื่อม node ตั้งแต่สองตัวขึ้นไปด้วย `FilterLogic.And` หรือ `FilterLogic.Or` ใช้ `ListQueryOptions.WithFilter` สร้าง options จากต้นไม้นี้:
+
+```csharp
+var filter = new FilterGroup(FilterLogic.And,
+[
+    new FilterGroup(FilterLogic.Or,
+    [
+        new FilterTerm("status", "Active"),
+        new FilterTerm("status", "Suspended")
+    ]),
+    new FilterTerm("age", "18", FilterOperator.GreaterThanOrEqual)
+]);
+
+var options = ListQueryOptions.WithFilter(filter: filter, page: 1, size: 20);
+```
+
+- group ที่มีลูกเป็น group ซึ่งใช้ตรรกะเดียวกันจะรวมลูกนั้นเข้ามา `a and (b and c)` จึงเท่ากับ `a and b and c`
+- `Terms` คืนการเปรียบเทียบทุกตัวใต้ node ตามลำดับที่เขียน `Depth` นับจำนวนชั้นของ group ที่ซ้อนกัน และ `HasDisjunction` บอกว่ามี group ใดใช้ `Or` หรือไม่
+- expression หนึ่งตัวมีการเปรียบเทียบได้ไม่เกิน 20 ตัว (`MaximumFilterTerms`) และซ้อน group ได้ไม่เกิน 3 ชั้น (`MaximumFilterDepth`) ถ้าเกิน `WithFilter` จะ throw `ArgumentException`
+
+`ListQueryOptions.Filter` คือ expression ทั้งก้อน หรือ `null` เมื่อไม่มี options ที่สร้างจาก `filters` ก็ให้ค่านี้เช่นกัน โดยเชื่อมด้วย `and` ส่วน `ListQueryOptions.Filters` คืนรายการการเปรียบเทียบตราบที่ expression ใช้แค่ `and` และ throw `InvalidOperationException` เมื่อ expression มี `or` เพราะรายการแบนแสดง `or` ไม่ได้ query ที่รองรับ `or` ต้องอ่าน `Filter`
+
 ## ผลลัพธ์การแบ่งหน้า
 
 ใช้ `OffsetPagedResult<T>` สำหรับหน้าแบบมีหมายเลข และ `KeysetPagedResult<T, TKey>` สำหรับการเลื่อนหน้าแบบ cursor
@@ -99,16 +123,17 @@ var invoice = new EmailMessage(
 
 ## ไวยากรณ์ของ list query
 
-`ListQueryParser` ซึ่งแปลงค่าดิบจาก query string ให้เป็น `ListQueryOptions` อยู่ในแพ็กเกจ [`Athenex.Whimclean.Api.AspNetCore`](../Athenex.Whimclean.Api.AspNetCore/README-TH.md) (namespace `Athenex.Whimclean.Api.AspNetCore.Queries`) ตั้งแต่ 2.0 เพราะไวยากรณ์ของ query string เป็นเรื่องของชั้น presentation แพ็กเกจนี้ยังคงเป็นเจ้าของ `ListQueryOptions`, `SortTerm`, `FilterTerm`, `FilterOperator`, `SortDirection`, `EnumFilter` และ `FacetQueryOptions` ที่ parser สร้างขึ้น ไวยากรณ์ที่ทุก API ใช้ร่วมกัน:
+`ListQueryParser` ซึ่งแปลงค่าดิบจาก query string ให้เป็น `ListQueryOptions` อยู่ในแพ็กเกจ [`Athenex.Whimclean.Api.AspNetCore`](../Athenex.Whimclean.Api.AspNetCore/README-TH.md) (namespace `Athenex.Whimclean.Api.AspNetCore.Queries`) ตั้งแต่ 2.0 เพราะไวยากรณ์ของ query string เป็นเรื่องของชั้น presentation แพ็กเกจนี้ยังคงเป็นเจ้าของ `ListQueryOptions`, `SortTerm`, `FilterNode`, `FilterTerm`, `FilterGroup`, `FilterLogic`, `FilterOperator`, `SortDirection`, `EnumFilter` และ `FacetQueryOptions` ที่ parser สร้างขึ้น ไวยากรณ์ที่ทุก API ใช้ร่วมกัน:
 
 | พารามิเตอร์ | รูปแบบ | ตัวอย่าง |
 | --- | --- | --- |
 | `searchTerm` | ข้อความอิสระ | `searchTerm=acme` |
 | `sort` | ชื่อฟิลด์คั่นด้วยจุลภาค ใส่ `-` นำหน้าเพื่อเรียงจากมากไปน้อย | `sort=name,-createdAt` |
 | `filters` | `field:operator:value` หนึ่งรายการต่อพารามิเตอร์ที่ส่งซ้ำ | `filters=status:in:Active,Suspended` |
+| `filter` | expression หนึ่งค่าที่มี `and`, `or` และวงเล็บ ใช้แทน `filters` | `filter=status eq 'Active' or status eq 'Suspended'` |
 | `page`, `size` | หมายเลขหน้าเริ่มที่หนึ่งและขนาดหน้า | `page=2&size=20` |
 
-operator ได้แก่ `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `cn` (contains), `sw`, `ew` และ `in` (ค่าคั่นด้วยจุลภาค); รหัส operator ไม่สนใจตัวพิมพ์เล็กใหญ่ `Parse`, `ParseSort` และ `ParseFilters` ของ parser จะ throw `FormatException` เมื่อ input ไม่ถูกต้อง ส่วน `TryParseFilter` และ `TryParseSort` รายงานข้อผิดพลาดที่อ่านเข้าใจได้โดยไม่ throw ซึ่งแพ็กเกจ API ใช้สำหรับการตรวจสอบ
+operator ได้แก่ `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `cn` (contains), `sw`, `ew` และ `in` (ค่าคั่นด้วยจุลภาค); รหัส operator ไม่สนใจตัวพิมพ์เล็กใหญ่ `Parse`, `ParseSort` และ `ParseFilters` ของ parser จะ throw `FormatException` เมื่อ input ไม่ถูกต้อง ส่วน `TryParseFilter` และ `TryParseSort` รายงานข้อผิดพลาดที่อ่านเข้าใจได้โดยไม่ throw ซึ่งแพ็กเกจ API ใช้สำหรับการตรวจสอบ ไวยากรณ์ของ `filter` อยู่หลัง `IFilterParser` ของแพ็กเกจ API และอธิบายไว้ในหัวข้อ "filter expression" ของ README แพ็กเกจนั้น
 
 ```csharp
 using Athenex.Whimclean.Api.AspNetCore.Queries;

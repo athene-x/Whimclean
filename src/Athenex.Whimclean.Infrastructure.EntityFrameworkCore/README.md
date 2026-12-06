@@ -186,6 +186,26 @@ public async ValueTask<OffsetPagedResult<TenantResponse>> ListAsync(ListQueryOpt
 - `Page` applies `Offset` and `Size` to an ordered query; `ToPage` wraps the materialized items with the page number, size and total.
 - `EnumFilter` from the Application package parses filter values into enum members, skipping unknown names the validator has already rejected.
 
+### Filters with `or`
+
+The loop over `options.Filters` narrows the query once per comparison, which can only express `and`. When the endpoint allows `or` in its `filter` expression, `options.Filters` throws for such a request, so apply `options.Filter` with `ApplyFilter` instead and return the predicate of one comparison at a time:
+
+```csharp
+query = query.ApplyFilter(options.Filter, term => (term.Field, term.Operator) switch
+{
+    ("status", FilterOperator.Equal) when EnumFilter.TryParse<MemberStatus>(term.Value, out var status)
+        => member => member.Status == status,
+    ("assignee", FilterOperator.Equal) when Guid.TryParse(term.Value, out var id)
+        => member => member.AssigneeId == id,
+    _ => null
+});
+```
+
+- `ApplyFilter` joins the predicates with `&&` and `||` as the expression's groups say and adds one `Where`; a `null` filter leaves the query untouched.
+- It also handles requests that use `filters` or an `and`-only expression, so it replaces the loop instead of sitting beside it.
+- When the function returns `null` for a comparison, `ApplyFilter` throws `NotSupportedException`: dropping one side of an `or` would return rows the client did not ask for. Keep the validator's allow-list in step with the fields and operators the function knows.
+- `FilterPredicate.Build` returns the composed `Expression<Func<T, bool>>` when you need the predicate itself. The predicates are inlined over one parameter, so the result translates like a hand-written lambda.
+
 ## Apply migrations from the application image
 
 ```csharp

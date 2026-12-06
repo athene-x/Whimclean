@@ -67,6 +67,38 @@ public static class ListQueryableExtensions
     }
 
     /// <summary>
+    /// Restricts the query to the rows matching
+    /// <paramref name="filter" />, asking
+    /// <paramref name="predicateFor" /> for the predicate of each
+    /// comparison and joining them as the expression says; a
+    /// <see langword="null" /> filter leaves the query untouched.
+    /// </summary>
+    /// <param name="query">The query to filter.</param>
+    /// <param name="filter">
+    /// The filter, usually <see cref="ListQueryOptions.Filter" />.
+    /// </param>
+    /// <param name="predicateFor">
+    /// Returns the predicate of one comparison, or
+    /// <see langword="null" /> when the query does not know it.
+    /// </param>
+    /// <exception cref="NotSupportedException">
+    /// <paramref name="predicateFor" /> returned <see langword="null" />
+    /// for a comparison; see <see cref="FilterPredicate.Build" />.
+    /// </exception>
+    public static IQueryable<T> ApplyFilter<T>(
+        this IQueryable<T> query,
+        FilterNode? filter,
+        Func<FilterTerm, Expression<Func<T, bool>>?> predicateFor)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(predicateFor);
+
+        return filter is null
+            ? query
+            : query.Where(FilterPredicate.Build(filter, predicateFor));
+    }
+
+    /// <summary>
     /// Applies the page's offset and size; call after ordering so the
     /// page is deterministic.
     /// </summary>

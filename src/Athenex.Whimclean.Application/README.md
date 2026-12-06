@@ -62,6 +62,30 @@ Infrastructure should translate only application-approved field names and operat
 
 `FacetQueryOptions` provides the equivalent bounded input for distinct-value or facet queries; its `limit` caps how many values a facet may return (100 by default, 1000 at most). `FilterTerm` also supports `NotEqual`, `Contains`, `StartsWith`, `EndsWith`, and multi-value `In` comparisons (up to 25 values); filter values are passed through verbatim so whitespace-significant data stays matchable.
 
+### Filter expressions
+
+The `filters` of the constructor are joined with `and`. A filter that needs `or` is a `FilterNode` tree: a `FilterTerm` is one comparison, and a `FilterGroup` joins two or more nodes with `FilterLogic.And` or `FilterLogic.Or`. `ListQueryOptions.WithFilter` creates options from such a tree:
+
+```csharp
+var filter = new FilterGroup(FilterLogic.And,
+[
+    new FilterGroup(FilterLogic.Or,
+    [
+        new FilterTerm("status", "Active"),
+        new FilterTerm("status", "Suspended")
+    ]),
+    new FilterTerm("age", "18", FilterOperator.GreaterThanOrEqual)
+]);
+
+var options = ListQueryOptions.WithFilter(filter: filter, page: 1, size: 20);
+```
+
+- A group whose child has the same logic absorbs it, so `a and (b and c)` equals `a and b and c`.
+- `Terms` lists every comparison under a node in source order, `Depth` counts its nested groups and `HasDisjunction` tells whether any group uses `Or`.
+- An expression holds at most 20 comparisons (`MaximumFilterTerms`) and 3 levels of groups (`MaximumFilterDepth`); `WithFilter` throws `ArgumentException` beyond that.
+
+`ListQueryOptions.Filter` is the whole expression, or `null` when there is none; options built from `filters` expose them there too, joined with `and`. `ListQueryOptions.Filters` lists the comparisons while the expression only uses `and`, and throws `InvalidOperationException` once it holds an `or`, because a flat list cannot express it. A query that supports `or` reads `Filter`.
+
 ## Pagination results
 
 Use `OffsetPagedResult<T>` for numbered pages and `KeysetPagedResult<T, TKey>` for cursor-based navigation.
@@ -99,7 +123,7 @@ This package does not depend on EF Core, ASP.NET Core Identity, a database provi
 
 ## Query-string parsing lives in the API package
 
-The `field:operator:value` filter syntax and the `-field` sort syntax belong to the HTTP edge, so `ListQueryParser` is in `Athenex.Whimclean.Api.AspNetCore.Queries` (moved there in 2.0). This package holds the parsed model only: `ListQueryOptions`, `SortTerm`, `FilterTerm`, `FilterOperator`, `SortDirection` and `FacetQueryOptions`.
+The `field:operator:value` filter syntax and the `-field` sort syntax belong to the HTTP edge, so `ListQueryParser` is in `Athenex.Whimclean.Api.AspNetCore.Queries` (moved there in 2.0). The `filter` expression syntax is there too, behind `IFilterParser`. This package holds the parsed model only: `ListQueryOptions`, `SortTerm`, `FilterNode`, `FilterTerm`, `FilterGroup`, `FilterLogic`, `FilterOperator`, `SortDirection` and `FacetQueryOptions`.
 
 `EnumFilter` (in `Athenex.Whimclean.Application.Queries`) parses filter values into enum members case-insensitively and rejects undefined values: `TryParse<TEnum>` handles one value and `Parse<TEnum>` keeps the valid members of a list. The API validator (`AllowEnumFilterField<TEnum>` in `Athenex.Whimclean.Api.AspNetCore`) and the persistence filter therefore agree on which names are valid.
 

@@ -172,10 +172,11 @@ if (!result.IsValid)
 | `searchTerm` | ข้อความค้นหาที่จับคู่กับฟิลด์ค้นหาของ endpoint | ไม่มี |
 | `sort` | ชื่อฟิลด์คั่นด้วยจุลภาค นำหน้าด้วย `-` เพื่อเรียงจากมากไปน้อย | ไม่มี |
 | `filters` | รายการ `field:operator:value` ซ้ำได้หลายค่า | ไม่มี |
+| `filter` | expression หนึ่งค่าที่มี `and`, `or` และวงเล็บ ใช้แทน `filters` | ไม่มี |
 | `page` | หมายเลขหน้าเริ่มที่ 1 | `1` |
 | `size` | จำนวนรายการต่อหน้า | `10` |
 
-`ListQueryParser` ใน `Athenex.Whimclean.Api.AspNetCore.Queries` แปลงค่าเหล่านี้เป็น `ListQueryOptions` ของ `Athenex.Whimclean.Application` (`Parse`, `ParseSort`, `ParseFilters` throw `FormatException` เมื่อ input ผิด ส่วน `TryParseSort` และ `TryParseFilter` คืนข้อความข้อผิดพลาดที่ validator ใช้) ไวยากรณ์ของ `sort` และ `filters` อธิบายไว้ในหัวข้อ "ไวยากรณ์ของ list query" ของ README แพ็กเกจ Application
+`ListQueryParser` ใน `Athenex.Whimclean.Api.AspNetCore.Queries` แปลงค่าเหล่านี้เป็น `ListQueryOptions` ของ `Athenex.Whimclean.Application` (`Parse`, `ParseSort`, `ParseFilters` throw `FormatException` เมื่อ input ผิด ส่วน `TryParseSort` และ `TryParseFilter` คืนข้อความข้อผิดพลาดที่ validator ใช้) ไวยากรณ์ของ `sort` และ `filters` อธิบายไว้ในหัวข้อ "ไวยากรณ์ของ list query" ของ README แพ็กเกจ Application ส่วน expression ของ `filter` อธิบายไว้ในหัวข้อ [filter expression](#filter-expression)
 
 ### การนิยาม request และ validator
 
@@ -216,9 +217,12 @@ api.MapGet("orders", async (
 
 validator พื้นฐานปฏิเสธ:
 
-- ค่า `sort` และ `filters` ที่ผิดรูปแบบ
+- ค่า `sort`, `filters` และ `filter` ที่ผิดรูปแบบ
+- request ที่ส่งทั้ง `filters` และ `filter`
 - `page` ที่น้อยกว่า 1 และ `size` ที่อยู่นอกช่วง 1 ถึง `ListQueryOptions.MaximumSize`
 - filter มากกว่า `ListQueryOptions.MaximumFilters` รายการ
+- expression ของ `filter` ที่ยาวเกิน `ListQueryParser.MaximumFilterLength` ตัวอักษร มีการเปรียบเทียบมากกว่า `ListQueryOptions.MaximumFilterTerms` ตัว หรือซ้อนกลุ่มลึกกว่า `ListQueryOptions.MaximumFilterDepth` ชั้น
+- `or` ใน expression ของ `filter` ที่ endpoint ยังไม่ได้อนุญาต
 - `searchTerm` ที่ยาวเกิน `ListQueryOptions.MaximumSearchLength`
 
 allow-list เพิ่มกฎเฉพาะของแต่ละ endpoint:
@@ -229,8 +233,52 @@ allow-list เพิ่มกฎเฉพาะของแต่ละ endpoint
 | `AllowFilterField(field, params operators)` | ฟิลด์นี้กรองได้ด้วย operator ที่ระบุ (`Equal` และ `In` เมื่อไม่ระบุ) และรับค่าใดก็ได้ |
 | `AllowFilterField(field, isValidValue, params operators)` | เหมือนข้างต้น แต่รับเฉพาะค่าที่ predicate คืน `true` |
 | `AllowEnumFilterField<TEnum>(field, params operators)` | เหมือนข้างต้น แต่รับเฉพาะชื่อสมาชิกของ `TEnum` โดยไม่สนตัวพิมพ์ใหญ่เล็ก |
+| `AllowOrWithin(params string[] fields)` | expression ของ `filter` ต่อการเปรียบเทียบของฟิลด์เดียวกันด้วย `or` ได้ สำหรับแต่ละฟิลด์ที่ระบุ |
+| `AllowOrAcross(params string[] fields)` | expression ของ `filter` ต่อการเปรียบเทียบของฟิลด์ในชุดนี้ด้วย `or` ได้ ทั้งข้ามฟิลด์และภายในฟิลด์เดียวกัน ต้องระบุอย่างน้อยสองฟิลด์ |
 
 เมื่ออนุญาตฟิลด์ filter ใดแล้ว filter ที่ระบุฟิลด์อื่นจะถูกปฏิเสธ หากไม่มี allow-list ทุกฟิลด์จะผ่าน และ query จะละเลยสิ่งที่ไม่รู้จัก ข้อความปฏิเสธระบุชื่อฟิลด์ operator หรือค่าที่ผิด เช่น `Sort field 'email' is not supported.`
+
+### filter expression
+
+ค่า `filters` ที่ส่งซ้ำถูกเชื่อมด้วย `and` เสมอ เมื่อ endpoint ต้องการ `or` ให้ client ส่ง `filter` หนึ่งค่าเป็น expression แทน ตามไวยากรณ์ส่วนหนึ่งของ OData `$filter` request หนึ่งตัวใช้ได้รูปแบบเดียว
+
+```
+?filter=(status eq 'Active' or status eq 'Suspended') and age ge 18
+```
+
+| ส่วน | ที่รับ |
+| --- | --- |
+| การเปรียบเทียบ | `eq`, `ne`, `gt`, `ge`, `lt`, `le` |
+| ฟังก์ชันข้อความ | `contains(field,'text')`, `startswith(field,'text')`, `endswith(field,'text')` |
+| ตรรกะ | `and`, `or` และวงเล็บ โดย `and` ผูกแน่นกว่า `or` |
+| ค่าข้อความ | อยู่ใน single quote และใช้ `''` แทน quote ในข้อความ |
+| ค่าที่ไม่ต้องมี quote | ตัวเลข, `true`, `false`, GUID, วันที่ (`2026-01-31`) และวันเวลา (`2026-01-31T08:00:00Z`) |
+| ไม่รับ | `in`, `not`, `null`, การคำนวณ และฟังก์ชันอื่นทั้งหมด |
+
+keyword ไม่สนตัวพิมพ์เล็กใหญ่ เครื่องหมาย `+` ใน offset ของวันเวลาต้องส่งเป็น `%2B` expression หนึ่งตัวยาวได้ไม่เกิน 1,000 ตัวอักษร มีการเปรียบเทียบได้ไม่เกิน 20 ตัว และซ้อนกลุ่มได้ไม่เกิน 3 ชั้น โดย `(a or b) and c` นับเป็นสองชั้น
+
+allow-list ของฟิลด์ใช้กับการเปรียบเทียบทุกตัวใน expression ด้วย operator และการตรวจค่าแบบเดียวกับ `filters` ส่วน `or` ทุกตัวจะถูกปฏิเสธจนกว่า validator จะอนุญาต:
+
+```csharp
+public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembersRequest>
+{
+    public ListMembersValidator()
+    {
+        AllowEnumFilterField<MemberStatus>("status", FilterOperator.Equal);
+        AllowFilterField("assignee", value => Guid.TryParse(value, out _), FilterOperator.Equal);
+        AllowFilterField("leader", value => Guid.TryParse(value, out _), FilterOperator.Equal);
+
+        AllowOrWithin("status");
+        AllowOrAcross("assignee", "leader");
+    }
+}
+```
+
+ด้วย validator นี้ `status eq 'Active' or status eq 'Suspended'` และ `assignee eq <id> or leader eq <id>` จะผ่าน ส่วน `status eq 'Active' or assignee eq <id>` ถูกปฏิเสธด้วยข้อความ `Filter cannot join 'assignee', 'status' with 'or'.`
+
+`ToListQueryOptions()` ใส่ expression ไว้ใน `ListQueryOptions.Filter` เป็นต้นไม้ของ `FilterTerm` และ `FilterGroup` ตราบที่ expression ใช้แค่ `and` ค่า `ListQueryOptions.Filters` ยังคืนรายการการเปรียบเทียบ query ที่เขียนไว้สำหรับ `filters` จึงรองรับได้โดยไม่ต้องแก้ เมื่อ expression มี `or` ค่า `Filters` จะ throw `InvalidOperationException` และ query ต้องใช้ `Filter` แทน ซึ่ง `ApplyFilter` ใน `Athenex.Whimclean.Infrastructure.EntityFrameworkCore` ทำส่วนนี้ให้ ให้อนุญาต `or` ใน validator เฉพาะ endpoint ที่ query อ่าน `Filter`
+
+ไวยากรณ์อยู่หลัง `IFilterParser` โดยมี `ODataFilterParser.Instance` เป็นค่าเริ่มต้น ถ้าต้องการรับไวยากรณ์อื่นให้ implement interface นี้แล้ว override `GetFilterParser()` ใน request class โดยกฎของ validator, `ListQueryOptions` และ query ไม่ต้องเปลี่ยน นอก request ใช้ `ListQueryParser.Parse(searchTerm, sort, filters, filter, page, size, filterParser)` ซึ่ง parse แบบเดียวกันและ throw `FormatException` ส่วน `TryParseFilterExpression` รายงานข้อผิดพลาดโดยไม่ throw
 
 ## error response
 

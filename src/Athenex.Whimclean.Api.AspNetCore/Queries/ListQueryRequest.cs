@@ -4,7 +4,7 @@ namespace Athenex.Whimclean.Api.AspNetCore.Queries;
 
 /// <summary>
 /// Query-string contract shared by offset-paginated list endpoints:
-/// <c>?searchTerm=&amp;sort=&amp;filters=&amp;page=&amp;size=</c>. Derive
+/// <c>?searchTerm=&amp;sort=&amp;filters=&amp;filter=&amp;page=&amp;size=</c>. Derive
 /// a request class per endpoint (adding route or extra parameters as
 /// needed) and validate it with a
 /// <see cref="ListQueryRequestValidator{TRequest}" />. In a Minimal API
@@ -31,6 +31,14 @@ public abstract class ListQueryRequest
     /// </summary>
     public string[]? Filters { get; init; } = [];
 
+    /// <summary>
+    /// A filter expression in the OData <c>$filter</c> subset that
+    /// <see cref="ODataFilterParser" /> describes, such as
+    /// <c>(status eq 'Active' or status eq 'Suspended') and age ge 18</c>.
+    /// Supply this or <see cref="Filters" />, not both.
+    /// </summary>
+    public string? Filter { get; init; }
+
     /// <summary>One-based page number.</summary>
     public int? Page { get; init; } = ListQueryOptions.DefaultPage;
 
@@ -48,6 +56,14 @@ public abstract class ListQueryRequest
             SearchTerm,
             Sort,
             Filters ?? [],
+            Filter,
             Page ?? ListQueryOptions.DefaultPage,
-            Size ?? ListQueryOptions.DefaultSize);
+            Size ?? ListQueryOptions.DefaultSize,
+            GetFilterParser());
+
+    /// <summary>
+    /// The parser of <see cref="Filter" />. Override it to accept a
+    /// different filter syntax for this request.
+    /// </summary>
+    protected internal virtual IFilterParser GetFilterParser() => ODataFilterParser.Instance;
 }

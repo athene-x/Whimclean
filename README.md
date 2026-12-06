@@ -371,6 +371,64 @@ var items = await OrderSort
 return items.ToPage(options, totalItems);
 ```
 
+#### Filter expressions with `and` / `or`
+
+Besides the repeated `filters` values, a list request accepts one `filter` expression in a subset of the OData `$filter` grammar. A request uses one form or the other; sending both is rejected.
+
+```
+?filter=(status eq 'Active' or status eq 'Suspended') and age ge 18
+```
+
+| Part | Accepted |
+| --- | --- |
+| Comparisons | `eq`, `ne`, `gt`, `ge`, `lt`, `le` |
+| Text functions | `contains(field,'text')`, `startswith(field,'text')`, `endswith(field,'text')` |
+| Logic | `and`, `or` and parentheses; `and` binds tighter than `or` |
+| Text values | Single-quoted, with `''` for a quote inside the text |
+| Bare values | Numbers, `true`, `false`, GUIDs, dates (`2026-01-31`) and date-times (`2026-01-31T08:00:00Z`) |
+| Rejected | `in`, `not`, `null`, arithmetic and every other function |
+
+Keywords are case-insensitive. A `+` in a date-time offset must be sent as `%2B`. An expression holds at most 1,000 characters, 20 comparisons and 3 levels of nested groups.
+
+The field allow-list of the validator applies to every comparison in the expression. `or` is rejected unless the endpoint opts in:
+
+```csharp
+public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembersRequest>
+{
+    public ListMembersValidator()
+    {
+        AllowEnumFilterField<MemberStatus>("status", FilterOperator.Equal);
+        AllowFilterField("assignee", value => Guid.TryParse(value, out _), FilterOperator.Equal);
+        AllowFilterField("leader", value => Guid.TryParse(value, out _), FilterOperator.Equal);
+
+        AllowOrWithin("status");
+        AllowOrAcross("assignee", "leader");
+    }
+}
+```
+
+| Method | Effect |
+| --- | --- |
+| `AllowOrWithin(params fields)` | Comparisons of the same field may be joined with `or`, for each field given. |
+| `AllowOrAcross(params fields)` | Comparisons of any of these fields may be joined with `or`, across the fields and within each. |
+
+The expression reaches the query as `ListQueryOptions.Filter`, a tree of `FilterTerm` comparisons and `FilterGroup` nodes. An endpoint that allows `or` applies it with `ApplyFilter`, giving the predicate of one comparison at a time:
+
+```csharp
+query = query.ApplyFilter(options.Filter, term => (term.Field, term.Operator) switch
+{
+    ("status", FilterOperator.Equal) when EnumFilter.TryParse<MemberStatus>(term.Value, out var status)
+        => member => member.Status == status,
+    ("assignee", FilterOperator.Equal) when Guid.TryParse(term.Value, out var id)
+        => member => member.AssigneeId == id,
+    _ => null
+});
+```
+
+`ApplyFilter` throws `NotSupportedException` when the function returns `null`, because dropping a comparison would change what an `or` matches. `ListQueryOptions.Filters` still lists the comparisons while the expression only uses `and`, so a query that reads it keeps working; it throws once the expression holds an `or`.
+
+The syntax sits behind `IFilterParser`. Override `GetFilterParser()` on a request class to accept another syntax; the validator, `ListQueryOptions` and the query stay the same.
+
 ### Pagination
 
 ```csharp
