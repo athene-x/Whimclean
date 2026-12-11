@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -15,7 +16,10 @@ public static class RequestRateLimiting
 {
     /// <summary>
     /// Claim type the partition key is taken from for authenticated
-    /// callers.
+    /// callers. When the principal has no such claim,
+    /// <see cref="ClaimTypes.NameIdentifier" /> is read instead: JWT
+    /// bearer authentication renames <c>sub</c> to it unless inbound
+    /// claim mapping is off.
     /// </summary>
     public const string SubjectClaimType = "sub";
 
@@ -79,17 +83,27 @@ public static class RequestRateLimiting
     }
 
     /// <summary>
-    /// The key a request is limited under: <c>user:{sub}</c> for an
-    /// authenticated caller, otherwise <c>ip:{address}</c>.
+    /// The key a request is limited under: <c>user:{subject}</c> for a
+    /// caller whose principal carries a subject, otherwise
+    /// <c>ip:{address}</c>. The subject is the <c>sub</c> claim, or
+    /// <see cref="ClaimTypes.NameIdentifier" /> when there is none.
     /// </summary>
     public static string PartitionKey(HttpContext httpContext)
     {
         ArgumentNullException.ThrowIfNull(httpContext);
 
-        var subject = httpContext.User.FindFirst(SubjectClaimType)?.Value;
+        var subject = Subject(httpContext.User, SubjectClaimType)
+            ?? Subject(httpContext.User, ClaimTypes.NameIdentifier);
 
-        return string.IsNullOrWhiteSpace(subject)
+        return subject is null
             ? $"ip:{httpContext.Connection.RemoteIpAddress}"
             : $"user:{subject}";
+    }
+
+    private static string? Subject(ClaimsPrincipal user, string claimType)
+    {
+        var value = user.FindFirst(claimType)?.Value;
+
+        return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 }

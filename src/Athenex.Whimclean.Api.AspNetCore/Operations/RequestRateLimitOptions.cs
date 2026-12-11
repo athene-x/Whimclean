@@ -18,8 +18,8 @@ public sealed class RequestRateLimitOptions
     public int WindowSeconds { get; set; } = 60;
 
     /// <summary>
-    /// Returns a message naming the first invalid setting, or
-    /// <see langword="null" /> when the options are valid.
+    /// Returns a message naming both settings when either is not
+    /// positive, or <see langword="null" /> when the options are valid.
     /// </summary>
     public string? Validate() =>
         PermitLimit <= 0 || WindowSeconds <= 0

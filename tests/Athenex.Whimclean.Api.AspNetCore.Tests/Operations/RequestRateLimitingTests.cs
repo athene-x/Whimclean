@@ -26,6 +26,47 @@ public sealed class RequestRateLimitingTests
     }
 
     [Fact]
+    public void PartitionKey_UsesTheSubjectJwtBearerRenamedToNameIdentifier()
+    {
+        // JWT bearer's default claim mapping turns "sub" into
+        // ClaimTypes.NameIdentifier; such a caller is still a user, not
+        // an address shared with everyone behind the same NAT.
+        var mapped = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, "abc")], "test"))
+        };
+        mapped.Connection.RemoteIpAddress = IPAddress.Loopback;
+
+        Assert.Equal("user:abc", RequestRateLimiting.PartitionKey(mapped));
+    }
+
+    [Fact]
+    public void PartitionKey_PrefersTheRawSubjectOverTheMappedOne()
+    {
+        var both = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, "mapped"), new Claim("sub", "raw")], "test"))
+        };
+
+        Assert.Equal("user:raw", RequestRateLimiting.PartitionKey(both));
+    }
+
+    [Fact]
+    public void PartitionKey_WithBlankSubjects_FallsBackToTheAddress()
+    {
+        var blank = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim("sub", " "), new Claim(ClaimTypes.NameIdentifier, "")], "test"))
+        };
+        blank.Connection.RemoteIpAddress = IPAddress.Loopback;
+
+        Assert.Equal("ip:127.0.0.1", RequestRateLimiting.PartitionKey(blank));
+    }
+
+    [Fact]
     public void AddRequestRateLimiting_BindsTheConfigurationSection()
     {
         var configuration = new ConfigurationBuilder()
