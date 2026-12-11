@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Entity Framework Core PostgreSQL</Title>
     <Description>PostgreSQL provider integration for Whimclean EF Core infrastructure, including Npgsql configuration and DbContext registration.</Description>
     <PackageTags>entity-framework-core;postgresql;npgsql;dependency-injection</PackageTags>
-    <PackageReleaseNotes>2.2.0: adds a net11.0 build on Npgsql EF Core 11 alongside the net10.0 build on Npgsql EF Core 10; no API changes.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.2.0: SearchILike now throws ArgumentException for an empty field list even when the search term is null, as documented. Adds a net11.0 build on Npgsql EF Core 11 alongside the net10.0 build on Npgsql EF Core 10.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

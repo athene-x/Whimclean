@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Entity Framework Core</Title>
     <Description>Provider-neutral EF Core infrastructure for Whimclean applications, including required current-user writes, shadow-property audit stamps and soft deletion (HasAuditStamps, HasSoftDelete), concurrency handling, unit-of-work registration, list query helpers, and domain-event dispatch.</Description>
     <PackageTags>entity-framework-core;unit-of-work;auditing;current-user;soft-delete;concurrency;domain-events</PackageTags>
-    <PackageReleaseNotes>2.2.0: fixes soft deletion of entities with owned types. Remove() of a soft-deletable owner no longer clears its OwnsOne values (or fails on required columns) or deletes its OwnsMany rows. Adds a net11.0 build on EF Core 11 alongside the net10.0 build on EF Core 10.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.2.0: fixes soft deletion of entities with owned types. Remove() of a soft-deletable owner no longer clears its OwnsOne values (or fails on required columns) or deletes its OwnsMany rows. SearchLike now throws ArgumentException for an empty field list even when the search term is null, as documented. Adds a net11.0 build on EF Core 11 alongside the net10.0 build on EF Core 10.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

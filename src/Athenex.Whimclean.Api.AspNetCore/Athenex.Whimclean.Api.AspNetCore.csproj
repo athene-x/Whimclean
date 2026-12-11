@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean ASP.NET Core API</Title>
     <Description>Primary ASP.NET Core Minimal API package for Whimclean applications: Minimal API registration with OpenAPI, FluentValidation request validation and the list query contract, consistent exception, status-code, validation, and result error responses, plus claims-based current-user resolution for any authentication scheme. The FastEndpoints package adapts these conventions to FastEndpoints.</Description>
     <PackageTags>aspnetcore;minimal-api;api;openapi;validation;fluentvalidation;exception-handling;result;error-handling;problem-details;current-user;claims</PackageTags>
-    <PackageReleaseNotes>2.2.0: adds a net11.0 build on Microsoft.AspNetCore.OpenApi 11 and Microsoft.OpenApi 3 alongside the net10.0 build; no API changes.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.2.0: adds AddTrustedProxies, which tells the forwarded-headers middleware which reverse proxies to trust, so the rate limiter and the audit log see the client address. Fixes the rate limiter keying authenticated callers by address when JWT bearer's default claim mapping renames sub: the key now falls back to ClaimTypes.NameIdentifier. ConfigurationPlaceholder now forwards to the type of the same name in Athenex.Whimclean.Application. Adds a net11.0 build on Microsoft.AspNetCore.OpenApi 11 and Microsoft.OpenApi 3 alongside the net10.0 build.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

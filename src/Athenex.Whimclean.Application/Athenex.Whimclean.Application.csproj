@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Application</Title>
     <Description>Application-layer abstractions for request context, email, pagination, persistence, and validated list queries.</Description>
     <PackageTags>application-layer;clean-architecture;email;pagination;queries;unit-of-work</PackageTags>
-    <PackageReleaseNotes>2.2.0: adds a net11.0 build alongside net10.0; no API changes.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.2.0: adds ConfigurationPlaceholder in Athenex.Whimclean.Application.Configuration, so code outside the API layer can tell a setting still left as the user-secrets placeholder. Adds a net11.0 build alongside net10.0.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>
