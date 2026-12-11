@@ -431,6 +431,50 @@ public abstract class AuditableDbContext<TUserId, TActor>(
             // the multitenancy check on an unchanged TenantId.
             entry.State = EntityState.Unchanged;
             entry.Property(SoftDeleteNames.IsDeleted).CurrentValue = true;
+            KeepOwnedEntries(entry);
+        }
+    }
+
+    // Remove marks the owned entries of an entity as deleted with it. The
+    // owner's row stays, so they must stay too: left as deleted, an owned
+    // type sharing the row would have its columns set to NULL and an owned
+    // collection would lose its rows.
+    private static void KeepOwnedEntries(EntityEntry owner)
+    {
+        foreach (var navigation in owner.Navigations)
+        {
+            if (navigation.Metadata is not INavigation
+                {
+                    IsOnDependent: false,
+                    ForeignKey.IsOwnership: true
+                })
+            {
+                continue;
+            }
+
+            IEnumerable<EntityEntry?> ownedEntries = navigation switch
+            {
+                ReferenceEntry reference => [reference.TargetEntry],
+                CollectionEntry collection =>
+                    collection.CurrentValue?.Cast<object>()
+                        .Select(collection.FindEntry) ?? [],
+                _ => []
+            };
+
+            foreach (var owned in ownedEntries)
+            {
+                if (owned is null)
+                {
+                    continue;
+                }
+
+                if (owned.State == EntityState.Deleted)
+                {
+                    owned.State = EntityState.Unchanged;
+                }
+
+                KeepOwnedEntries(owned);
+            }
         }
     }
 

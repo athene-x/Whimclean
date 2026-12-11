@@ -109,7 +109,7 @@ await dbContext.CommitAsync();
 var hidden = dbContext.IsSoftDeleted(order);
 ```
 
-A soft delete on a type that also has audit stamps updates `UpdatedAt`/`UpdatedBy` as well. Because the row stays in the table, database cascades never fire: dependents that are tracked in the same context are soft-deleted (or deleted, for types without `HasSoftDelete()`) along with their principal, while dependents that were not loaded stay untouched and visible. Load the children you expect to disappear before calling `Remove`. `Restore` throws `InvalidOperationException` for entity types without `HasSoftDelete()`. To import rows that are already deleted, add them and set `dbContext.Entry(row).Property(SoftDeleteNames.IsDeleted).CurrentValue = true` before saving; the stamps are then written by that save.
+A soft delete on a type that also has audit stamps updates `UpdatedAt`/`UpdatedBy` as well. Because the row stays in the table, database cascades never fire: dependents that are tracked in the same context are soft-deleted (or deleted, for types without `HasSoftDelete()`) along with their principal, while dependents that were not loaded stay untouched and visible. Load the children you expect to disappear before calling `Remove`. Owned types (`OwnsOne`, `OwnsMany`, with or without `ToJson`) are part of their owner and are kept with the soft-deleted row. `Restore` throws `InvalidOperationException` for entity types without `HasSoftDelete()`. To import rows that are already deleted, add them and set `dbContext.Entry(row).Property(SoftDeleteNames.IsDeleted).CurrentValue = true` before saving; the stamps are then written by that save.
 
 ## Persistence behavior
 

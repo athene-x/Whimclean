@@ -98,7 +98,7 @@ dbContext.HardDelete(deleted);               // ลบแถวจริง ส�
 await dbContext.CommitAsync(cancellationToken);
 ```
 
-เนื่องจากแถวยังอยู่ในตาราง cascade ของฐานข้อมูลจึงไม่ทำงาน: entity ลูกที่ถูกติดตามอยู่ใน context เดียวกันจะถูก soft delete ตาม (หรือลบจริงถ้า type นั้นไม่ได้ `HasSoftDelete()`) ส่วนลูกที่ไม่ได้โหลดมาจะไม่ถูกแตะและยังมองเห็นอยู่ ให้โหลดลูกที่ต้องการให้หายไปด้วยก่อนเรียก `Remove`
+เนื่องจากแถวยังอยู่ในตาราง cascade ของฐานข้อมูลจึงไม่ทำงาน: entity ลูกที่ถูกติดตามอยู่ใน context เดียวกันจะถูก soft delete ตาม (หรือลบจริงถ้า type นั้นไม่ได้ `HasSoftDelete()`) ส่วนลูกที่ไม่ได้โหลดมาจะไม่ถูกแตะและยังมองเห็นอยู่ ให้โหลดลูกที่ต้องการให้หายไปด้วยก่อนเรียก `Remove` ส่วน owned type (`OwnsOne`, `OwnsMany` ทั้งแบบมีและไม่มี `ToJson`) เป็นส่วนหนึ่งของเจ้าของ จึงถูกเก็บไว้กับแถวที่ถูก soft delete
 
 `IsSoftDeleted(entity)` อ่าน flag ของ entity ที่ถูกติดตาม `Restore` throw `InvalidOperationException` เมื่อ type นั้นไม่ได้ `HasSoftDelete()` การนำเข้าแถวที่ถูกลบไปแล้วในอดีตทำได้โดยตั้ง flag หลัง `Add`: `dbContext.Entry(order).Property(SoftDeleteNames.IsDeleted).CurrentValue = true;` ค่าที่ระบุมากับ record ที่เพิ่มจะคงไว้ตามเดิม
 
