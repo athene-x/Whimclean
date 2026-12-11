@@ -6,12 +6,6 @@
     <Description>EF Core storage for the Whimclean audit log: the table mapping of the audit entry and a writer that commits each entry through its own DbContext, outside the command's unit of work.</Description>
     <PackageTags>auditing;audit-log;entity-framework-core;efcore</PackageTags>
     <PackageReleaseNotes>2.2.0, first release: the audit entry table mapping and an audit log writer that commits each entry through its own DbContext.</PackageReleaseNotes>
-
-    <!-- This package was added after the baseline release, so nuget.org
-         has no baseline version of it to compare with. Remove this line
-         once the baseline in Directory.Build.props is a release that
-         contains this package. -->
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <ItemGroup>
