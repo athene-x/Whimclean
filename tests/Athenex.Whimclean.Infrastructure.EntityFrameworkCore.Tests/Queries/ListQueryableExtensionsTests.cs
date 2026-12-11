@@ -62,6 +62,16 @@ public sealed class ListQueryableExtensionsTests
         Assert.Equal(4, all);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("example")]
+    public async Task SearchLike_WithoutFields_ThrowsWhateverTheTerm(string? searchTerm)
+    {
+        await using var context = await CreateContextAsync();
+
+        Assert.Throws<ArgumentException>(() => context.People.SearchLike(searchTerm));
+    }
+
     [Fact]
     public async Task Page_And_ToPage_ProduceTheRequestedSlice()
     {

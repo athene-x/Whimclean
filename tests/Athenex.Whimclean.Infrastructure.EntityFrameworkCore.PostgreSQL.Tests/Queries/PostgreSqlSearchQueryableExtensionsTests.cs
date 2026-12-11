@@ -31,4 +31,14 @@ public sealed class PostgreSqlSearchQueryableExtensionsTests
 
         Assert.Same(query, query.SearchILike(null, person => person.Name));
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("example")]
+    public void SearchILike_WithoutFields_ThrowsWhateverTheTerm(string? searchTerm)
+    {
+        var query = new[] { new Person("a", null) }.AsQueryable();
+
+        Assert.Throws<ArgumentException>(() => query.SearchILike(searchTerm));
+    }
 }

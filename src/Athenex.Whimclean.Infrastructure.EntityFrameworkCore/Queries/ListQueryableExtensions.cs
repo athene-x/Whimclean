@@ -61,6 +61,15 @@ public static class ListQueryableExtensions
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(fields);
 
+        // Checked here and not left to the predicate, which is only built
+        // when there is a term: a call without fields is wrong either way.
+        if (fields.Length == 0)
+        {
+            throw new ArgumentException(
+                "At least one field selector is required.",
+                nameof(fields));
+        }
+
         return query.Search(
             searchTerm,
             pattern => SearchPredicate.AnyMatch(LikeMatch, pattern, fields));
