@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Mediator</Title>
     <Description>Optional Mediator (martinothamar/Mediator) integration: a command unit-of-work pipeline behavior and domain-event delivery as mediator notifications.</Description>
     <PackageTags>mediator;cqrs;pipeline-behavior;domain-events;unit-of-work;notifications</PackageTags>
-    <PackageReleaseNotes>2.0.0: first nuget.org release. Commits the unit of work after each command through a pipeline behavior and delivers domain events as the non-generic DomainEventNotification, handled by DomainEventHandler&lt;TEvent&gt; subclasses.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.2.0: adds a net11.0 build alongside net10.0; no API changes.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

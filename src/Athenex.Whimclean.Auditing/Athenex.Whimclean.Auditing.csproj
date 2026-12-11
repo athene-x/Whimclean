@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Auditing</Title>
     <Description>Audit log for Whimclean applications: an audit entry entity, a Mediator pipeline behavior that records every audited command's outcome outside its unit of work, and a change collector fed by domain events.</Description>
     <PackageTags>auditing;audit-log;mediator;pipeline-behavior;compliance</PackageTags>
-    <PackageReleaseNotes>First release: audited commands, outcome recording outside the unit of work, change collection from domain events, and the audit entry entity with its length limits.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.2.0: adds a net11.0 build alongside net10.0; no API changes.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

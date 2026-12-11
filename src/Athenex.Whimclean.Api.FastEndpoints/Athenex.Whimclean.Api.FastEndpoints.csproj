@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean FastEndpoints API</Title>
     <Description>FastEndpoints adapter for the primary Whimclean ASP.NET Core API package: endpoint registration, FastEndpoints OpenAPI, validation responses over the shared error contract, and whole-value binding of the shared list query filters.</Description>
     <PackageTags>fastendpoints;api;openapi;validation;exception-handling;result;error-handling</PackageTags>
-    <PackageReleaseNotes>Thin adapter over Athenex.Whimclean.Api.AspNetCore: discovers validators derived from its ListQueryRequestValidator, renders validation failures through its shared mapper, applies whole-value binding of ListQueryRequest filters in UseFastEndpointsApi, and offers an AddFastEndpointsApi overload with an endpoint discovery hook.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.2.0: adds a net11.0 build on FastEndpoints 9 alongside the net10.0 build on FastEndpoints 8.3; no API changes.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

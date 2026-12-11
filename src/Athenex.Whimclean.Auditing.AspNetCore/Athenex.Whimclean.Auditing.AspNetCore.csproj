@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Auditing ASP.NET Core</Title>
     <Description>Supplies the audit log with what the current HTTP request knows about the caller: display name from the principal, correlation id, remote address and user agent.</Description>
     <PackageTags>auditing;audit-log;aspnetcore;correlation-id</PackageTags>
-    <PackageReleaseNotes>First release: request-backed audit request context.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.2.0: adds a net11.0 build alongside net10.0; no API changes.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

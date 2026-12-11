@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Keycloak Identity</Title>
     <Description>Keycloak integration for Whimclean APIs: JWT bearer authentication with the claim conventions Keycloak tokens use, and an admin API client for provisioning users with a service account.</Description>
     <PackageTags>keycloak;authentication;jwt;oidc;identity;user-provisioning</PackageTags>
-    <PackageReleaseNotes>First release: Keycloak JWT bearer registration and the admin user client.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.2.0: references a fixed Microsoft.Bcl.Cryptography directly, so applications no longer inherit the version flagged by GHSA-jhxf-6qff-p2jg (NU1903) through JwtBearer. Adds a net11.0 build alongside net10.0.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>
