@@ -1,17 +1,46 @@
 # Athenex.Whimclean.Auditing
 
-[ภาษาไทย](README-TH.md)
+[ภาษาไทย](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Auditing/README-TH.md)
 
-An audit log for Whimclean applications: every command marked as audited is recorded with its actor, target, outcome and the field changes its domain events reported, whether it succeeded, failed or threw. Entries are written outside the command's unit of work, so a failed attempt still leaves a trace while its own changes roll back.
+An audit log for Whimclean applications. Every command marked as audited is recorded with its actor, target, outcome and the field changes its domain events reported. It is recorded whether it succeeded, failed or threw.
+
+Entries are written outside the command's unit of work, so a failed attempt still leaves a trace while its own changes roll back.
 
 ## Install
 
 ```shell
 dotnet add package Athenex.Whimclean.Auditing
-dotnet add package Athenex.Whimclean.Auditing.AspNetCore   # in the API host
+dotnet add package Athenex.Whimclean.Auditing.AspNetCore            # in the API host
+dotnet add package Athenex.Whimclean.Auditing.EntityFrameworkCore   # EF Core storage
 ```
 
-The package depends on `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain` and `Mediator.Abstractions`; the application supplies the Mediator source generator as it does for `Athenex.Whimclean.Mediator`.
+The package depends on `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain` and `Mediator.Abstractions`. The application supplies the Mediator source generator, as it does for `Athenex.Whimclean.Mediator`.
+
+## Register
+
+```csharp
+using Athenex.Whimclean.Auditing;
+using Athenex.Whimclean.Auditing.AspNetCore;
+using Athenex.Whimclean.Auditing.EntityFrameworkCore;
+using Athenex.Whimclean.Mediator;
+using Microsoft.EntityFrameworkCore;
+
+services
+    .AddAuditing<Guid, Guid>()          // before AddUnitOfWorkBehavior
+    .AddMediatorDomainEventDispatcher()
+    .AddUnitOfWorkBehavior();
+services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(   // Athenex.Whimclean.Auditing.EntityFrameworkCore
+    options => options.UseNpgsql(connectionString));
+services.AddHttpAuditRequestContext();                 // Athenex.Whimclean.Auditing.AspNetCore
+```
+
+- `AddAuditing` must come before `AddUnitOfWorkBehavior`. Mediator runs behaviors in registration order, and the audit behavior has to wrap the unit of work to see the committed outcome.
+- The `IAuditLogWriter<TUserId, TTenantId>` is registered separately, by `AddEntityFrameworkCoreAuditLog` or by the application. The example uses the EF Core package. A hand-written writer, as in "Implement the writer" below, is registered with `services.AddScoped<IAuditLogWriter<Guid, Guid>, AuditLogWriter>()` instead.
+
+`AddAuditing<TUserId, TTenantId>` takes two type arguments: the local user id and the tenant id. Both are value types. It registers each of these unless one is already registered:
+
+- the scoped `AuditCommandBehavior<,>`, `AuditChangeCollector` and `AuditLogRecorder<TUserId, TTenantId>`;
+- `TimeProvider.System` and a `NullAuditRequestContext`.
 
 ## Mark commands as audited
 
@@ -31,11 +60,24 @@ public sealed record SuspendTenantCommand(Guid TenantId, string Reason)
 }
 ```
 
-`AuditDescriptor` takes `Action` and `EntityType`, then optional `EntityId`, `EntityReference`, `TenantId`, `Reason` and `Metadata` (a dictionary serialized as a JSON object). A command that creates an entity leaves `EntityId` null; the behavior fills it from a successful `Result<T>` whose value is a `Guid`, a string or a primitive such as a number. `TenantId` must be of the tenant id type registered with `AddAuditing`; a value of another type is ignored.
+`AuditDescriptor` takes these values:
+
+| Value | Required | Meaning |
+| --- | --- | --- |
+| `Action` | required | The command, such as `Tenant.Suspend`. |
+| `EntityType` | required | Kind of entity acted on. |
+| `EntityId` | optional | Identifier of the entity acted on, as text. |
+| `EntityReference` | optional | Human-readable handle of the entity. |
+| `TenantId` | optional | The tenant the action concerns. |
+| `Reason` | optional | Reason the caller gave. |
+| `Metadata` | optional | A dictionary serialized as a JSON object. |
+
+- A command that creates an entity leaves `EntityId` null. The behavior fills it from a successful `Result<TValue>` whose value is a `Guid`, a string or a primitive such as a number.
+- `TenantId` must be of the tenant id type registered with `AddAuditing`. A value of another type is ignored.
 
 ## Report changes from domain events
 
-Handlers derived from `DomainEventHandler<TEvent>` (package `Athenex.Whimclean.Mediator`) add what they know to the scoped collector; the entry picks it up after the command commits:
+Handlers derived from `DomainEventHandler<TEvent>` (package `Athenex.Whimclean.Mediator`) add what they know to the scoped collector. The entry picks it up after the command commits:
 
 ```csharp
 using Athenex.Whimclean.Auditing;
@@ -53,11 +95,21 @@ public sealed class TenantRenamedAuditHandler(IAuditChangeCollector collector)
 }
 ```
 
-`IAuditChangeCollector` offers `Add(field, oldValue, newValue)`, `SetEntityReference(reference)` and `SetTenantId(tenantId)`. Values the descriptor already names win over the collector's.
+`IAuditChangeCollector` offers:
+
+| Member | What it does |
+| --- | --- |
+| `Add(field, oldValue, newValue)` | Records that `field` changed. |
+| `SetEntityReference(reference)` | Sets the entity reference for the entry. |
+| `SetTenantId(tenantId)` | Sets the tenant for the entry. |
+
+Values the descriptor already names win over the collector's.
 
 ## Implement the writer
 
-The entry must commit on its own connection. A `DbContext` factory does that; the table is mapped and migrated by the application's main context:
+With EF Core, `Athenex.Whimclean.Auditing.EntityFrameworkCore` supplies the writer and the table mapping. Call `AddEntityFrameworkCoreAuditLog<Guid, Guid>(options => ...)` and skip this section.
+
+Write one for any other store. The entry must commit on its own connection. A `DbContext` factory does that, and the application's main context maps and migrates the table:
 
 ```csharp
 using Athenex.Whimclean.Auditing;
@@ -75,7 +127,9 @@ public sealed class AuditLogWriter(IDbContextFactory<AuditLogDbContext> factory)
 }
 ```
 
-Map `Changes` and `Metadata` to a JSON column and give the text columns the `AuditLog<,>.Maximum…Length` sizes; the entity trims and truncates to those, so writes never fail on length:
+Map `Changes` and `Metadata` to a JSON column. `AuditJson` produces the JSON documents with web defaults (camelCase) and keeps nulls, so a change to `null` stays visible.
+
+Give the text columns the `AuditLog<,>.Maximum…Length` sizes. The entity trims and truncates to those, so writes never fail on length:
 
 | Constant | Length |
 | --- | --- |
@@ -90,36 +144,21 @@ Map `Changes` and `Metadata` to a JSON column and give the text columns the `Aud
 | `MaximumIpAddressLength` | 45 |
 | `MaximumUserAgentLength` | 500 |
 
-The JSON documents are produced by `AuditJson` with web defaults (camelCase) and nulls kept, so a change to `null` stays visible.
-
-## Register
-
-```csharp
-using Athenex.Whimclean.Auditing;
-using Athenex.Whimclean.Auditing.AspNetCore;
-using Athenex.Whimclean.Mediator;
-
-services
-    .AddAuditing<Guid, Guid>()          // before AddUnitOfWorkBehavior
-    .AddMediatorDomainEventDispatcher()
-    .AddUnitOfWorkBehavior();
-services.AddScoped<IAuditLogWriter<Guid, Guid>, AuditLogWriter>();
-services.AddHttpAuditRequestContext();  // Athenex.Whimclean.Auditing.AspNetCore
-```
-
-`AddAuditing` must come before `AddUnitOfWorkBehavior`: Mediator runs behaviors in registration order, and the audit behavior has to wrap the unit of work to see the committed outcome. The audit write itself is not cancellable: an outcome that happened is always recorded, and an exception from the handler is recorded and then rethrown.
-
-`AddAuditing<TUserId, TTenantId>` registers the scoped `AuditCommandBehavior<,>`, `AuditChangeCollector` and `AuditLogRecorder<TUserId, TTenantId>`, plus `TimeProvider.System` and a `NullAuditRequestContext` unless one of each is already registered. The type arguments are the local user id and the tenant id, both value types. The `IAuditLogWriter<TUserId, TTenantId>` is registered separately. Outside an HTTP request the `NullAuditRequestContext` stays in place and an entry whose caller is unknown is attributed to `system`.
-
 ## What an entry holds
 
 | Field | Source |
 | --- | --- |
-| `Id`, `OccurredAt` | a version 7 `Guid` and the `TimeProvider` clock, normalized to UTC |
-| `ActorId`, `ActorName`, `ActorType` | `ICurrentUser<TUserId>` and the request context's actor name, falling back to the user id as text; `system` when neither knows the caller |
-| `Action`, `EntityType`, `EntityId`, `EntityReference`, `TenantId`, `Reason`, `Metadata` | the descriptor, completed by the collector |
-| `Result`, `ErrorCode` | `AuditResult.Success`, or `AuditResult.Failed` with the failed `Result`'s error code or the exception type name |
-| `Changes` | the collector's changes as a JSON array, on success only |
-| `CorrelationId`, `IpAddress`, `UserAgent` | the request context |
+| `Id`, `OccurredAt` | A version 7 `Guid` and the `TimeProvider` clock, normalized to UTC. |
+| `ActorId`, `ActorName`, `ActorType` | `ICurrentUser<TUserId>` and the request context's actor name, falling back to the user id as text. `system` when neither knows the caller. |
+| `Action`, `EntityType`, `EntityId`, `EntityReference`, `TenantId`, `Reason`, `Metadata` | The descriptor, completed by the collector. |
+| `Result`, `ErrorCode` | `AuditResult.Success`, or `AuditResult.Failed` with the failed `Result`'s error code or the exception type name. |
+| `Changes` | The collector's changes as a JSON array, on success only. |
+| `CorrelationId`, `IpAddress`, `UserAgent` | The request context. |
+
+## Behavior
+
+- The audit write itself is not cancellable. An outcome that happened is always recorded.
+- An exception from the handler is recorded and then rethrown.
+- Outside an HTTP request the `NullAuditRequestContext` stays in place. An entry whose caller is unknown is attributed to `system`.
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

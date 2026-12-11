@@ -33,9 +33,13 @@ public sealed class Order : AggregateRoot<Guid>
 }
 ```
 
-`Entity<TId>` ปฏิเสธ id ที่เป็นค่า default ใน constructor และเปรียบเทียบ entity ด้วย runtime type กับ `Id`; entity สองตัวที่ id ยังเป็นค่า default จะไม่เท่ากันเสมอ `DomainEvent` เป็น abstract record ที่ให้ `EventId` แบบ version 7 กับทุก event
+- `Entity<TId>` ปฏิเสธ id ที่เป็นค่า default ใน constructor
+- `Entity<TId>` เปรียบเทียบ entity ด้วย runtime type กับ `Id` entity สองตัวที่ id ยังเป็นค่า default จะไม่เท่ากันเสมอ
+- `DomainEvent` เป็น abstract record ที่ให้ `EventId` แบบ version 7 กับทุก event
 
-Infrastructure อ่าน `DomainEvents` และเรียก `ClearDomainEvents()` หลังจาก dispatch สำเร็จ `ClearDomainEvents()` ถูก implement แบบ explicit บน `IHasDomainEvents` จึงเข้าถึงได้ผ่าน interface นั้นเท่านั้น และไม่ปรากฏบน public surface ของ aggregate
+Infrastructure อ่าน `DomainEvents` และเรียก `ClearDomainEvents()` หลังจาก dispatch สำเร็จ
+
+`ClearDomainEvents()` implement แบบ explicit บน `IHasDomainEvents` จึงเรียกได้ผ่าน interface นั้นเท่านั้น และไม่ปรากฏบน public surface ของ aggregate
 
 ## ผลลัพธ์ของการดำเนินการ
 
@@ -50,11 +54,26 @@ Result<Guid> CreateOrder(bool valid) => valid
         Error.Validation("Order.Invalid", "The order is invalid."));
 ```
 
-factory ของ error ที่มีให้คือ `Error.Failure`, `Error.Validation`, `Error.NotFound`, `Error.Conflict`, `Error.Unauthorized` และ `Error.Forbidden`; แต่ละตัวกำหนด `ErrorType` ที่ตรงกัน ตรวจสอบ `IsSuccess` หรือ `IsFailure` ก่อนอ่าน `Result<TValue>.Value` ซึ่งจะ throw เมื่อผลลัพธ์ล้มเหลว ค่าและ error แปลงเป็น result ได้โดยนัย (implicit) และ `Match`, `Map` กับ `Bind` ใช้ต่อ result เป็นลูกโซ่ได้โดยไม่ต้องแกะค่าออก
+factory ของ error แต่ละตัวกำหนด `ErrorType` ที่ตรงกัน:
+
+| Factory | ความหมาย |
+| --- | --- |
+| `Error.Failure` | ความผิดพลาดที่ไม่คาดคิดหรือจัดประเภทไม่ได้ ใช้เมื่อไม่มี factory ที่เจาะจงกว่า |
+| `Error.Validation` | input ผิดรูปแบบหรือละเมิดกฎทางธุรกิจ |
+| `Error.NotFound` | resource ที่ขอไม่มีอยู่ หรือผู้เรียกมองไม่เห็น |
+| `Error.Conflict` | การดำเนินการขัดกับ state ปัจจุบันของระบบ |
+| `Error.Unauthorized` | ผู้เรียกไม่มี identity ที่ถูกต้อง |
+| `Error.Forbidden` | ระบบรู้ identity ของผู้เรียก แต่ผู้เรียกไม่มีสิทธิ์ทำการดำเนินการนี้ |
+
+อ่านและต่อ result ดังนี้:
+
+- ตรวจ `IsSuccess` หรือ `IsFailure` ก่อนอ่าน `Result<TValue>.Value` ซึ่งจะ throw เมื่อผลลัพธ์ล้มเหลว
+- ค่าและ error แปลงเป็น result ได้โดยนัย (implicit)
+- `Match`, `Map` กับ `Bind` ต่อ result เป็นลูกโซ่ได้โดยไม่ต้องแกะค่าออก
 
 ## behavior
 
-`IActivatable` (flag `IsActive`) ใน `Athenex.Whimclean.Domain.Behaviors` ระบุ domain object ที่ผู้ดูแลสลับเปิดปิดได้ แถวที่ไม่ active ยังมองเห็นได้ตามปกติ เว้นแต่ query จะเลือกใช้ `WhereActive()` จากแพ็กเกจ Application
+`IActivatable` (flag `IsActive` ใน `Athenex.Whimclean.Domain.Behaviors`) ระบุ record ที่ผู้ดูแลสลับเปิดปิดได้:
 
 ```csharp
 using Athenex.Whimclean.Domain.Behaviors;
@@ -67,14 +86,30 @@ public sealed class MenuItem : IActivatable
 }
 ```
 
+แถวที่ไม่ active ยังมองเห็นได้ เว้นแต่ query จะเลือกใช้ `WhereActive()` จากแพ็กเกจ Application
+
 ## ไม่มีความกังวลด้าน persistence
 
-แพ็กเกจนี้ไม่มี contract ของ audit stamp (`CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`) และ soft delete (`IsDeleted`, `DeletedAt`, `DeletedBy`) ตั้งแต่ 2.0 ทั้งสองอย่างเป็น shadow property ที่แพ็กเกจ [`Athenex.Whimclean.Infrastructure.EntityFrameworkCore`](../Athenex.Whimclean.Infrastructure.EntityFrameworkCore/README-TH.md) เพิ่มและประทับค่าให้เมื่อ entity type เลือกเข้าร่วมด้วย `HasAuditStamps()` และ `HasSoftDelete()` ใน `ConfigureModel` aggregate จึงมีเฉพาะ state และกฎทางธุรกิจ หาก domain ต้องใช้ค่าเช่น `CreatedAt` ในกฎของตัวเอง ให้ประกาศ property นั้นบน entity ตามปกติ context จะประทับค่าลง property ที่มีอยู่แทนการเพิ่ม shadow property
+ตั้งแต่ 2.0 audit stamp และ soft delete เป็น shadow property `AuditableDbContext` ใน [`Athenex.Whimclean.Infrastructure.EntityFrameworkCore`](../Athenex.Whimclean.Infrastructure.EntityFrameworkCore/README-TH.md) เป็นผู้จัดการ
+
+entity type เลือกเข้าร่วมใน model configuration ของ EF (`ConfigureModel`) aggregate จึงไม่ต้องประกาศฟิลด์ด้าน persistence:
+
+| เรื่อง | Shadow property | เลือกเข้าร่วมด้วย |
+| --- | --- | --- |
+| Audit stamp | `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy` | `HasAuditStamps()` |
+| Soft delete | `IsDeleted`, `DeletedAt`, `DeletedBy` | `HasSoftDelete()` |
+
+aggregate ที่ต้องใช้ค่าเช่น `CreatedAt` ในกฎทางธุรกิจ ประกาศ property นั้นเองได้ context จะประทับค่าลง property ที่ประกาศไว้ แทนการเพิ่ม shadow property
 
 แพ็กเกจนี้ไม่มี dependency กับ EF Core, ASP.NET Core, Identity, PostgreSQL หรือ multitenancy
 
 ## การ normalize ข้อความ
 
-`TextNormalizer` ใน `Athenex.Whimclean.Domain.Text` เป็น static helper `NormalizeWhitespace` ตัดช่องว่างหัวท้ายและยุบช่องว่างที่ติดกันให้เหลือช่องว่างเดียว; `NormalizeSlug` ทำเพิ่มโดยแปลงเป็นตัวพิมพ์เล็ก และเปลี่ยนช่องว่าง ขีดกลาง และขีดล่างให้เป็นขีดกลางเดียว สำหรับค่าที่จะไปอยู่ใน URL หรือ DNS label
+`TextNormalizer` ใน `Athenex.Whimclean.Domain.Text` เป็น static helper:
+
+| Method | สิ่งที่ทำ |
+| --- | --- |
+| `NormalizeWhitespace` | ตัดช่องว่างหัวท้าย และยุบช่องว่างที่ติดกันให้เหลือช่องว่างเดียว |
+| `NormalizeSlug` | ทำเพิ่มโดยแปลงค่าเป็นตัวพิมพ์เล็ก และเปลี่ยนช่องว่าง ขีดกลาง และขีดล่างให้เป็นขีดกลางเดียว ใช้กับค่าที่จะไปอยู่ใน URL หรือ DNS label |
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean

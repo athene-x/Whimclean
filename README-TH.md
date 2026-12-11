@@ -69,6 +69,7 @@ Whimclean คือชุด building block สำหรับ .NET 10 และ
 | [`Mediator`](src/Athenex.Whimclean.Mediator/README-TH.md) | การผสานกับ [Mediator](https://github.com/martinothamar/Mediator): pipeline behavior ที่ commit unit of work หลังแต่ละ command และการส่ง domain event เป็น notification แอปพลิเคชันเป็นผู้จัดหา `Mediator.SourceGenerator` | `Application`, `Infrastructure`, `Mediator.Abstractions` |
 | [`Auditing`](src/Athenex.Whimclean.Auditing/README-TH.md) | audit log ที่บันทึกผลลัพธ์ actor และการเปลี่ยนแปลงของฟิลด์ของทุก command ที่ถูก audit โดยเขียนนอก unit of work | `Application`, `Domain`, `Mediator.Abstractions` |
 | [`Auditing.AspNetCore`](src/Athenex.Whimclean.Auditing.AspNetCore/README-TH.md) | ชื่อผู้เรียก, correlation id, ที่อยู่ และ user agent สำหรับ audit log โดยอ่านจาก request | `Auditing` |
+| [`Auditing.EntityFrameworkCore`](src/Athenex.Whimclean.Auditing.EntityFrameworkCore/README-TH.md) | ที่เก็บ audit log ด้วย EF Core: การ map ตาราง และ writer ที่ commit แต่ละรายการผ่าน context ของตัวเอง | `Auditing` |
 | [`Infrastructure.Email.Smtp`](src/Athenex.Whimclean.Infrastructure.Email.Smtp/README-TH.md) | `IEmailSender` บน SMTP พร้อม options ที่ผ่านการตรวจสอบ | `Application` |
 | [`Identity.Keycloak`](src/Athenex.Whimclean.Identity.Keycloak/README-TH.md) | การยืนยันตัวตนแบบ JWT bearer ตามธรรมเนียม claim ของ Keycloak และ client ของ admin API สำหรับสร้างผู้ใช้ | `Domain` |
 
@@ -105,6 +106,9 @@ Auditing.AspNetCore
         -> Application
         -> Domain
 
+Auditing.EntityFrameworkCore
+    -> Auditing
+
 Identity.Keycloak
     -> Domain
 ```
@@ -123,7 +127,7 @@ Identity.Keycloak
 | เพิ่มการแยกข้อมูลตาม tenant ใน EF | แพ็กเกจก่อนหน้า บวก `Infrastructure.EntityFrameworkCore.Multitenancy` |
 | เพิ่มการ resolve tenant จาก HTTP และการอนุญาตตาม membership | แพ็กเกจก่อนหน้า บวก `Api.AspNetCore.Multitenancy` |
 | commit แต่ละ command ผ่าน Mediator | แพ็กเกจก่อนหน้า บวก `Mediator` (และ `Mediator.SourceGenerator` จากฝั่งแอปพลิเคชัน) |
-| audit ทุก command | แพ็กเกจก่อนหน้า บวก `Auditing` และ `Auditing.AspNetCore` |
+| audit ทุก command | แพ็กเกจก่อนหน้า บวก `Auditing`, `Auditing.AspNetCore` และ `Auditing.EntityFrameworkCore` |
 | ยืนยันตัวตนกับ Keycloak และสร้างผู้ใช้ของมัน | แพ็กเกจก่อนหน้า บวก `Identity.Keycloak` |
 | ส่งอีเมลผ่าน SMTP | แพ็กเกจก่อนหน้า บวก `Infrastructure.Email.Smtp` |
 
@@ -149,6 +153,7 @@ dotnet add package Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Multiten
 dotnet add package Athenex.Whimclean.Api.AspNetCore.Multitenancy
 dotnet add package Athenex.Whimclean.Auditing
 dotnet add package Athenex.Whimclean.Auditing.AspNetCore
+dotnet add package Athenex.Whimclean.Auditing.EntityFrameworkCore
 dotnet add package Athenex.Whimclean.Infrastructure.Email.Smtp
 dotnet add package Athenex.Whimclean.Identity.Keycloak
 ```
@@ -625,6 +630,7 @@ app.UseAuthorization();
 ```csharp
 using Athenex.Whimclean.Auditing;
 using Athenex.Whimclean.Auditing.AspNetCore;
+using Athenex.Whimclean.Auditing.EntityFrameworkCore;
 using Athenex.Whimclean.Domain.Results;
 using Athenex.Whimclean.Mediator;
 using Mediator;
@@ -642,11 +648,12 @@ public sealed record SuspendTenantCommand(Guid TenantId, string Reason)
 
 builder.Services.AddAuditing<Guid, Guid>();
 builder.Services.AddUnitOfWorkBehavior();
-builder.Services.AddScoped<IAuditLogWriter<Guid, Guid>, AuditLogWriter>();
+builder.Services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(
+    options => options.UseNpgsql(connectionString));
 builder.Services.AddHttpAuditRequestContext();
 ```
 
-`AddAuditing` ต้องเรียกก่อน `AddUnitOfWorkBehavior` เพื่อให้ audit behavior ครอบ unit of work และเห็นผลลัพธ์ที่ commit แล้ว `AddHttpAuditRequestContext` จาก `Auditing.AspNetCore` แทนที่ `NullAuditRequestContext` ค่าเริ่มต้นด้วยชื่อ actor, correlation id (`X-Correlation-Id`, `X-Request-Id` หรือ trace identifier), ที่อยู่ปลายทาง และ user agent ของ request
+`AddAuditing` ต้องเรียกก่อน `AddUnitOfWorkBehavior` เพื่อให้ audit behavior ครอบ unit of work และเห็นผลลัพธ์ที่ commit แล้ว `AddHttpAuditRequestContext` จาก `Auditing.AspNetCore` แทนที่ `NullAuditRequestContext` ค่าเริ่มต้นด้วยชื่อ actor, correlation id (`X-Correlation-Id`, `X-Request-Id` หรือ trace identifier), ที่อยู่ปลายทาง และ user agent ของ request `AddEntityFrameworkCoreAuditLog` จาก `Auditing.EntityFrameworkCore` ลงทะเบียน writer ซึ่ง commit แต่ละรายการผ่าน context ของตัวเอง; ให้ใช้ `AuditLogConfiguration<Guid, Guid>` ใน context ที่เป็นเจ้าของ migration เพื่อให้มีตาราง `AuditLogs` แอปพลิเคชันที่เก็บรายการไว้ที่อื่นลงทะเบียน `IAuditLogWriter<TUserId, TTenantId>` ของตัวเองแทน
 
 ## multitenancy
 
@@ -864,7 +871,8 @@ app.MapHealthEndpoints();
 | `MapHealthEndpoints` | map endpoint แบบไม่ต้องยืนยันตัวตน `/health/live` และ `/health/ready`; readiness รันเฉพาะ health check ที่ติด tag `HealthCheckTags.Ready`; ทั้งคู่ได้รับยกเว้นจาก rate limit `AddDbContextCheck` มาจาก `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` |
 | `AddRequestRateLimiting` | fixed window ทั่วทั้งระบบต่อผู้เรียกจาก section `RateLimiting` (`PermitLimit` ค่าเริ่มต้น 300; `WindowSeconds` ค่าเริ่มต้น 60) ตรวจสอบผ่าน `RequestRateLimitOptions.Validate()` ใช้คู่กับ `app.UseRateLimiter()` |
 | `AddValidatedOptions` | bind คลาส options กับ section และตรวจสอบตอนเริ่มระบบ |
-| `ConfigurationPlaceholder.IsUnset` | ตรวจจับเครื่องหมาย `<set-via-user-secrets>` ที่ยังค้างอยู่ในการตั้งค่าที่ commit ไว้ |
+| `AddTrustedProxies` | เชื่อ `X-Forwarded-For` และ `X-Forwarded-Proto` เฉพาะจาก proxy ใน section `TrustedProxies` (`Addresses`, `Networks`, `ForwardLimit`) เพื่อให้ rate limiter และ audit log เห็น client ที่อยู่หลัง reverse proxy ใช้คู่กับ `app.UseForwardedHeaders()` |
+| `ConfigurationPlaceholder.IsUnset` | ตรวจจับเครื่องหมาย `<set-via-user-secrets>` ที่ยังค้างอยู่ในการตั้งค่าที่ commit ไว้ มีใน `Athenex.Whimclean.Application.Configuration` ด้วย สำหรับโค้ดนอกชั้น API |
 
 ## อ่านเพิ่มเติม
 

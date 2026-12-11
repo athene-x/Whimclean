@@ -1,8 +1,10 @@
 # Athenex.Whimclean.Api.AspNetCore.Multitenancy
 
-[ภาษาไทย](README-TH.md)
+[ภาษาไทย](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.AspNetCore.Multitenancy/README-TH.md)
 
-Optional ASP.NET Core tenant resolution and membership authorization for Whimclean APIs.
+Tenant resolution and membership authorization for Whimclean APIs on ASP.NET Core. The package is optional.
+
+The package does not create tenant tables, manage memberships, or decide whether Identity users are global or tenant-local. The recommended default is global authentication users plus consumer-owned tenant memberships.
 
 ## Install
 
@@ -10,7 +12,12 @@ Optional ASP.NET Core tenant resolution and membership authorization for Whimcle
 dotnet add package Athenex.Whimclean.Api.AspNetCore.Multitenancy
 ```
 
-The package depends on `Athenex.Whimclean.Api.AspNetCore` for consistent tenant error responses and on the dependency-free multitenancy contracts in `Athenex.Whimclean.Multitenancy.Abstractions`. It contains no FastEndpoints code and works with FastEndpoints or Minimal APIs alike.
+The package depends on:
+
+- `Athenex.Whimclean.Api.AspNetCore`, for consistent tenant error responses
+- `Athenex.Whimclean.Multitenancy.Abstractions`, for the dependency-free multitenancy contracts
+
+It contains no FastEndpoints code and works with FastEndpoints or Minimal APIs alike.
 
 ## Implement membership validation
 
@@ -37,7 +44,8 @@ public sealed class TenantMembershipAccessValidator(
 }
 ```
 
-Include tenant state, membership expiry, suspension, or entitlement checks here when required. Implementations should fail closed: return `false` for unknown users or tenants.
+- Include tenant state, membership expiry, suspension, or entitlement checks here when required.
+- Implementations should fail closed: return `false` for unknown users or tenants.
 
 ## Register the API integration
 
@@ -57,14 +65,26 @@ builder.Services.AddScoped<
 
 The first generic argument is the current-user ID type. The second is the tenant ID type.
 
+### Services and policy
+
 `AddAspNetCoreMultitenancy` registers:
 
 - the scoped `TenantContext<TTenantId>`, exposed as both `IRequestedTenant<TTenantId>` and `ICurrentTenant<TTenantId>`
-- the `TenantMember` authorization policy (the name can be changed through the `policyName` parameter; `MultitenancyPolicies.TenantMember` holds the default)
+- the `TenantMember` authorization policy
 - the membership authorization handler
 - tenant exception mappings for the standard API error shape
 
-`AddHeaderTenantResolution<TTenantId>` registers `HeaderRequestedTenantResolver<TTenantId>` as the `IRequestedTenantResolver<TTenantId>` (via `TryAddScoped`, so an existing resolver wins). The header name defaults to `X-Tenant-Id` (`HeaderTenantResolutionOptions.HeaderName`), and the value is parsed with the invariant culture. Exactly one header value is required: a missing header resolves nothing, and a repeated header is treated as ambiguous and resolves nothing.
+The policy name can be changed through the `policyName` parameter. `MultitenancyPolicies.TenantMember` holds the default.
+
+### Header resolver
+
+`AddHeaderTenantResolution<TTenantId>` registers `HeaderRequestedTenantResolver<TTenantId>` as the `IRequestedTenantResolver<TTenantId>`. It registers via `TryAddScoped`, so an existing resolver wins.
+
+- The header name defaults to `X-Tenant-Id` (`HeaderTenantResolutionOptions.HeaderName`).
+- The value is parsed with the invariant culture.
+- Exactly one header value is required.
+- A missing header resolves nothing.
+- A repeated header is treated as ambiguous and resolves nothing.
 
 ## Middleware order
 
@@ -119,17 +139,9 @@ services.AddScoped<IRequestedTenantResolver<Guid>, RouteTenantResolver>();
 
 Do not call `AddHeaderTenantResolution` when a custom resolver is the only desired source.
 
-## Error responses
-
-- `CurrentTenantRequiredException` → 403 `Tenancy.CurrentTenantRequired`
-- `TenantAccessViolationException` → 403 `Tenancy.AccessDenied`
-- a missing or rejected requested tenant fails the `TenantMember` policy and produces the standard 403 body (`Authorization.Forbidden`)
-
-The package does not create tenant tables, manage memberships, or decide whether Identity users are global or tenant-local. The recommended default is global authentication users plus consumer-owned tenant memberships.
-
 ## Resolve the tenant from a slug
 
-Deployments that serve each tenant from a path (`/acme/...`) or hostname forward the slug in a header; the API maps it to the tenant id:
+Deployments that serve each tenant from a path (`/acme/...`) or hostname forward the slug in a header. The API maps it to the tenant id:
 
 ```csharp
 using Athenex.Whimclean.Api.AspNetCore.Multitenancy;
@@ -155,6 +167,20 @@ app.UseSlugTenantResolution<Guid>();
 app.UseAuthorization();
 ```
 
-`AddSlugTenantResolution` is not generic: it only registers `SlugTenantResolutionOptions` (header name, default `X-Tenant-Slug`); the tenant id type is given to `UseSlugTenantResolution<TTenantId>` and `ITenantSlugLookup<TTenantId>`. The slug arrives trimmed and lower-cased. The slug middleware records nothing when a tenant was already resolved, so an explicit id header wins, and a default (empty) identifier means no such tenant. As with the id header, exactly one slug header value is required; a repeated header resolves nothing. Like the header resolver it only records a claim; membership is still validated by the `TenantMember` policy.
+`AddSlugTenantResolution` is not generic. It only registers `SlugTenantResolutionOptions` (header name, default `X-Tenant-Slug`). The tenant id type is given to `UseSlugTenantResolution<TTenantId>` and `ITenantSlugLookup<TTenantId>`.
+
+- The slug arrives trimmed and lower-cased.
+- The slug middleware records nothing when a tenant was already resolved, so an explicit id header wins.
+- A default (empty) identifier means no such tenant.
+- As with the id header, exactly one slug header value is required. A repeated header resolves nothing.
+- Like the header resolver, the slug middleware only records a claim. Membership is still validated by the `TenantMember` policy.
+
+## Error responses
+
+| Condition | HTTP | Code |
+| --- | ---: | --- |
+| `CurrentTenantRequiredException` | 403 | `Tenancy.CurrentTenantRequired` |
+| `TenantAccessViolationException` | 403 | `Tenancy.AccessDenied` |
+| A missing or rejected requested tenant, which fails the `TenantMember` policy | 403 | `Authorization.Forbidden`, the standard 403 body |
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

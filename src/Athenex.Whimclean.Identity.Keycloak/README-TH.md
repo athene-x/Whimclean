@@ -2,7 +2,10 @@
 
 [English](README.md)
 
-การเชื่อมต่อ Keycloak สำหรับ Whimclean API: JWT bearer authentication ตามแบบแผน claim ที่ token ของ Keycloak ใช้ และ admin API client สำหรับจัดเตรียมผู้ใช้ด้วย service account
+การเชื่อมต่อ Keycloak สำหรับ Whimclean API แพ็กเกจนี้มี:
+
+- JWT bearer authentication ตามแบบแผน claim ที่ token ของ Keycloak ใช้
+- admin API client สำหรับจัดเตรียมผู้ใช้ด้วย service account
 
 ## ติดตั้ง
 
@@ -20,6 +23,8 @@ builder.Services.AddKeycloakAuthentication(builder.Configuration);
 builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub");
 ```
 
+`AddKeycloakAuthentication(configuration)` bind `KeycloakOptions` จาก section `Keycloak` ส่งชื่อ section อื่นได้ ส่วน overload อีกตัวรับ instance ของ `KeycloakOptions`
+
 ```json
 {
   "Keycloak": {
@@ -31,15 +36,38 @@ builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub"
 }
 ```
 
-`AddKeycloakAuthentication(configuration)` bind `KeycloakOptions` จาก section `Keycloak` (ส่งชื่อ section อื่นได้) และ throw `InvalidOperationException` เมื่อ section หายไปหรือไม่ถูกต้อง overload อีกตัวรับ instance ของ `KeycloakOptions` `Authority` ต้องเป็น URL แบบ absolute และ `Audience` เป็นค่าบังคับ `MetadataAddress` เป็นค่าเลือกได้ ค่าเริ่มต้นคือ `{Authority}/.well-known/openid-configuration` ส่วน `RequireHttpsMetadata` มีค่าเริ่มต้นเป็น `true`
+`AddKeycloakAuthentication(configuration)` throw `InvalidOperationException` เมื่อไม่มี section หรือ section ไม่ถูกต้อง
 
-การลงทะเบียนปิด inbound claim mapping เพื่อให้ `sub` ยังคงเป็น `sub` ตรึง issuer ที่ถูกต้องไว้ที่ `Authority` แม้ discovery จะทำงานกับ `MetadataAddress` ภายใน ตรวจสอบ audience นำชื่อจาก `preferred_username` และ role จาก `roles` (ปรับได้ทั้งคู่ผ่าน `NameClaimType` และ `RoleClaimType`) และลงทะเบียน authorization service เมื่อ local user id อยู่ในตารางของคุณเอง ให้ใช้ `AddLocalUserResolution<Guid>` จาก `Athenex.Whimclean.Api.AspNetCore` แทน claims current user
+### Options ของ authentication
+
+| Setting | ค่าเริ่มต้น | ความหมาย |
+| --- | --- | --- |
+| `Authority` | ไม่มี | URL สาธารณะของ realm ต้องเป็น URL แบบ absolute |
+| `Audience` | ไม่มี | ต้องระบุ เป็น client id ที่ token ต้องมีใน audience |
+| `MetadataAddress` | `{Authority}/.well-known/openid-configuration` | ไม่บังคับ เป็น address ของ discovery document เมื่อ API เข้าถึง Keycloak ผ่าน hostname ภายในที่ต่างจาก `Authority` ถ้าใส่ค่า ต้องเป็น absolute URL |
+| `RequireHttpsMetadata` | `true` | discovery ต้องใช้ HTTPS หรือไม่ |
+| `NameClaimType` | `preferred_username` | claim ที่ใช้เป็นชื่อของ principal |
+| `RoleClaimType` | `roles` | claim ที่ใช้เป็น role |
+
+### สิ่งที่การลงทะเบียนทำ
+
+การลงทะเบียน:
+
+- ปิด inbound claim mapping เพื่อให้ `sub` ยังคงเป็น `sub`
+- ตรึง issuer ที่ถูกต้องไว้ที่ `Authority` แม้ discovery จะทำงานกับ `MetadataAddress` ภายใน
+- ตรวจ audience
+- ใช้ชื่อจาก `preferred_username` และ role จาก `roles` ปรับได้ทั้งคู่ผ่าน `NameClaimType` และ `RoleClaimType`
+- ลงทะเบียน authorization service
+
+เมื่อ local user id อยู่ในตารางของคุณเอง ให้ใช้ `AddLocalUserResolution<Guid>` จาก `Athenex.Whimclean.Api.AspNetCore` แทน claims current user
 
 ## จัดเตรียมผู้ใช้
 
 ```csharp
 builder.Services.AddKeycloakAdministration(builder.Configuration);
 ```
+
+`AddKeycloakAdministration(configuration)` bind `KeycloakAdminOptions` จาก section `KeycloakAdmin` ส่งชื่อ section อื่นได้ ส่วน overload อีกตัวรับ `Action<KeycloakAdminOptions>`
 
 ```json
 {
@@ -54,19 +82,58 @@ builder.Services.AddKeycloakAdministration(builder.Configuration);
 }
 ```
 
-`AddKeycloakAdministration(configuration)` bind `KeycloakAdminOptions` จาก section `KeycloakAdmin` (ส่งชื่อ section อื่นได้) overload อีกตัวรับ `Action<KeycloakAdminOptions>` client ต้องมี service-account role `manage-users` และ `view-users` options ถูกตรวจสอบตอนเริ่มระบบ: `BaseUrl` ต้องเป็น URL แบบ absolute, `Realm`, `ClientId` และ `ClientSecret` เป็นค่าบังคับ และเมื่อกำหนด `PasswordSetupRedirectUrl` ค่านั้นต้องเป็น URL แบบ absolute และต้องกำหนด `PasswordSetupClientId` ด้วย จากนั้น `IKeycloakUserAdministration` มีให้ใช้:
+client ต้องมี service-account role `manage-users` และ `view-users`
+
+### Options ของ administration
+
+ระบบตรวจ options ตอนเริ่มระบบ:
+
+| Setting | กฎ | ความหมาย |
+| --- | --- | --- |
+| `BaseUrl` | ต้องเป็น URL แบบ absolute | base URL ของ Keycloak ตามที่ API เข้าถึง |
+| `Realm` | ต้องระบุ | realm ที่จัดการผู้ใช้ |
+| `ClientId` | ต้องระบุ | confidential client ที่มี service-account role `manage-users` และ `view-users` |
+| `ClientSecret` | ต้องระบุ | secret ของ `ClientId` |
+| `PasswordSetupClientId` | ต้องระบุเมื่อตั้งค่า `PasswordSetupRedirectUrl` | public client ที่ลิงก์ในemail ตั้งรหัสผ่านใช้ sign in |
+| `PasswordSetupRedirectUrl` | เมื่อตั้งค่า ต้องเป็น URL แบบ absolute | ที่ที่ Keycloak ส่งผู้ใช้ไปหลังตั้งรหัสผ่านแล้ว |
+
+### การจัดการผู้ใช้
+
+`IKeycloakUserAdministration` มี method ดังนี้:
 
 | Method | ทำอะไร |
 | --- | --- |
 | `FindUserByEmailAsync` | ค้นหา email ที่ตรงกันทุกตัวอักษร คืน `Result<KeycloakUserLookup>` โดยเป็น `KeycloakUserLookup.NotFound` เมื่อไม่พบ |
-| `CreateUserAsync` | สร้างผู้ใช้ที่เปิดใช้งานโดยใช้ email เป็นชื่อ พร้อม required action `VERIFY_EMAIL` และ `UPDATE_PASSWORD`; คืน `KeycloakUser` หรือ `UserAlreadyExists` เมื่อซ้ำ |
-| `RequiresPasswordSetupAsync` | `UPDATE_PASSWORD` ยังค้างอยู่หรือไม่ |
-| `SendPasswordSetupEmailAsync` | ส่ง actions email โดย redirect ไปยัง `PasswordSetupRedirectUrl` ต่อด้วย path ที่เลือกได้ เมื่อกำหนด URL นั้นไว้ |
+| `CreateUserAsync` | สร้างผู้ใช้ที่เปิดใช้งาน ใช้ email เป็นชื่อ พร้อม required action `VERIFY_EMAIL` และ `UPDATE_PASSWORD` คืน `KeycloakUser` หรือ `UserAlreadyExists` เมื่อซ้ำ |
+| `RequiresPasswordSetupAsync` | บอกว่า `UPDATE_PASSWORD` ยังค้างอยู่หรือไม่ |
+| `SendPasswordSetupEmailAsync` | ส่ง actions email โดย redirect ไปยัง `PasswordSetupRedirectUrl` ต่อด้วย path ที่เลือกใส่ได้ เมื่อตั้งค่า URL นั้นไว้ |
 | `UpdateUserNameAsync`, `SetUserEnabledAsync` | อ่าน แก้ไข แล้วเขียน user representation กลับ |
-| `DeleteUserAsync` | สำเร็จแม้ผู้ใช้ถูกลบไปแล้ว |
+| `DeleteUserAsync` | สำเร็จแม้ผู้ใช้ไม่อยู่แล้ว |
 
-`KeycloakUser` มี `Subject` (ค่า `sub` ใน token ของผู้ใช้), `Email`, `FirstName` และ `LastName` ผู้ใช้ที่ Keycloak ไม่มีชื่อให้จะได้ user name เป็น `FirstName`
+`KeycloakUser` มีค่าดังนี้:
 
-ทุกการเรียกคืน `Result` พร้อมหนึ่งใน `KeycloakErrors` แทนการ throw: `Unavailable` (API ล้มเหลวหรือเข้าถึงไม่ได้), `UserAlreadyExists`, `UserNotFound` (ผู้ใช้ไม่มีอยู่แล้ว) และ `PasswordSetupEmailNotSent` response body จาก Keycloak ถูกบันทึกลง log เท่านั้น ไม่ส่งกลับให้ผู้เรียก token ของ service account ได้มาด้วย client credentials grant ถูก cache โดย `KeycloakAdminTokenProvider` แบบ singleton และต่ออายุก่อนหมดอายุสามสิบวินาที
+| Member | ค่า |
+| --- | --- |
+| `Subject` | ค่า `sub` ใน token ของผู้ใช้ |
+| `Email` | email address |
+| `FirstName` | ชื่อ ผู้ใช้ที่มีแต่นามสกุล จะได้นามสกุลนั้นเป็น `FirstName` ถ้า Keycloak ไม่มีชื่อของผู้ใช้เลย จะใช้ user name เป็น `FirstName` หรือใช้ email เมื่อ user name ว่าง |
+| `LastName` | นามสกุล ถ้ามี |
+
+### Error
+
+ทุกการเรียกคืน `Result` พร้อมหนึ่งใน `KeycloakErrors` แทนการ throw:
+
+| Error | ความหมาย |
+| --- | --- |
+| `Unavailable` | API ล้มเหลวหรือเข้าถึงไม่ได้ |
+| `UserAlreadyExists` | มีผู้ใช้ที่ใช้ email นี้อยู่แล้ว |
+| `UserNotFound` | ผู้ใช้ไม่มีอยู่อีกแล้ว |
+| `PasswordSetupEmailNotSent` | ส่งemail ตั้งรหัสผ่านไม่ได้ |
+
+### พฤติกรรม
+
+- ระบบบันทึก response body จาก Keycloak ลง log เท่านั้น ไม่ส่งกลับให้ผู้เรียกเลย
+- token ของ service account ได้มาด้วย client credentials grant
+- `KeycloakAdminTokenProvider` แบบ singleton เก็บ token ไว้ใน cache และต่ออายุก่อนหมดอายุสามสิบวินาที
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean

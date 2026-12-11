@@ -2,7 +2,13 @@
 
 [English](README.md)
 
-ส่วนประกอบ infrastructure ที่ไม่ผูกกับผู้ให้บริการรายใด ซึ่ง EF Core integration ของ Whimclean ใช้งาน: การ resolve actor สำหรับ audit, pipeline ของ domain event แบบ in-process และตัวระบุสำหรับ seed แบบ deterministic
+ส่วนประกอบ infrastructure ที่ไม่ผูกกับผู้ให้บริการรายใด EF Core integration ของ Whimclean ใช้ส่วนประกอบเหล่านี้:
+
+- การ resolve actor สำหรับ audit
+- pipeline ของ domain event แบบ in-process
+- ตัวระบุสำหรับ seed แบบ deterministic
+
+แพ็กเกจนี้จงใจไม่เลือก MediatR, EF Core, ผู้ให้บริการฐานข้อมูล, Identity หรือ multitenancy
 
 ## การติดตั้ง
 
@@ -12,9 +18,9 @@ dotnet add package Athenex.Whimclean.Infrastructure
 
 ## การ resolve actor สำหรับ audit
 
-`IAuditActorResolver<TUserId, TActor>` (ใน `Athenex.Whimclean.Infrastructure.Auditing`) แปลงตัวระบุผู้ใช้ที่ผ่านการยืนยันตัวตนแล้วให้เป็นรูปแบบที่คอลัมน์ audit จัดเก็บ
+`IAuditActorResolver<TUserId, TActor>` (ใน `Athenex.Whimclean.Infrastructure.Auditing`) แปลงตัวระบุของผู้ใช้ที่ยืนยันตัวตนแล้ว ให้เป็นรูปแบบที่คอลัมน์ audit จัดเก็บ
 
-สำหรับ user ID แบบ `Guid` ที่เก็บใน property audit แบบ `Guid?` ที่เป็น nullable:
+สำหรับ user ID แบบ `Guid` ที่เก็บใน property audit แบบ nullable `Guid?`:
 
 ```csharp
 using Athenex.Whimclean.Infrastructure;
@@ -28,7 +34,12 @@ services.AddNullableAuditActorResolver<Guid>();
 services.AddIdentityAuditActorResolver<Guid>();
 ```
 
-helper ทั้งสองลงทะเบียน singleton แบบ TryAdd (`NullableAuditActorResolver<TUserId>` ต้องใช้ value type; `IdentityAuditActorResolver<TActor>` คืน id กลับไปโดยไม่เปลี่ยนแปลง) implement interface เองเมื่อ actor ของ audit ต้อง map ไปเป็นชื่อ, service account หรือ value object:
+helper ทั้งสองลงทะเบียน singleton แบบ TryAdd:
+
+- `NullableAuditActorResolver<TUserId>` ต้องใช้ value type
+- `IdentityAuditActorResolver<TActor>` คืน id เดิมโดยไม่เปลี่ยนแปลง
+
+implement interface เองเมื่อ actor ของ audit ต้อง map ไปเป็นชื่อ, service account หรือ value object:
 
 ```csharp
 using Athenex.Whimclean.Infrastructure.Auditing;
@@ -40,7 +51,11 @@ services.AddSingleton<
 
 ## pipeline ของ domain event
 
-แพ็กเกจนี้มาพร้อม pipeline แบบ in-process ใน `Athenex.Whimclean.Infrastructure.DomainEvents`: `IDomainEventDispatcher` ส่ง event ที่ commit แล้วแต่ละตัวไปยัง `IDomainEventHandler<TEvent>` ทุกตัวที่ลงทะเบียนไว้สำหรับ runtime type ของมัน unit of work เรียก dispatcher หลังจาก commit สำเร็จ ความล้มเหลวของ handler จึงไม่ทำให้การเปลี่ยนแปลงที่บันทึกแล้วถูก roll back
+แพ็กเกจนี้มี pipeline แบบ in-process ใน `Athenex.Whimclean.Infrastructure.DomainEvents` `IDomainEventDispatcher` ส่ง event ที่ commit แล้วแต่ละตัวไปยัง `IDomainEventHandler<TEvent>` ทุกตัวที่ลงทะเบียนไว้สำหรับ runtime type ของ event นั้น
+
+unit of work เรียก dispatcher หลังจาก commit สำเร็จ handler ที่ล้มเหลวจึงไม่ทำให้การเปลี่ยนแปลงที่บันทึกแล้ว roll back
+
+### การลงทะเบียน
 
 ```csharp
 using Athenex.Whimclean.Infrastructure;
@@ -50,7 +65,10 @@ services.AddDomainEventHandler<OrderPlaced, SendConfirmationEmail>();
 services.AddDomainEventHandler<OrderPlaced, ReserveStock>();
 ```
 
-`AddDomainEventDispatcher` ลงทะเบียน `ServiceProviderDomainEventDispatcher` เป็น service แบบ scoped ด้วย TryAdd; `AddDomainEventHandler` ลงทะเบียน handler แบบ scoped ด้วย TryAddEnumerable ดังนั้น handler หลายตัวตอบสนองต่อ event เดียวได้ ขณะที่การลงทะเบียนซ้ำจะยุบเหลือหนึ่งรายการ
+- `AddDomainEventDispatcher` ลงทะเบียน `ServiceProviderDomainEventDispatcher` เป็น service แบบ scoped ด้วย TryAdd
+- `AddDomainEventHandler` ลงทะเบียน handler แบบ scoped ด้วย TryAddEnumerable ดังนั้น handler หลายตัวตอบสนองต่อ event เดียวได้ ส่วนการลงทะเบียนซ้ำจะยุบเหลือหนึ่งรายการ
+
+### การเขียน handler
 
 ```csharp
 using Athenex.Whimclean.Application.Email;
@@ -73,11 +91,21 @@ public sealed class SendConfirmationEmail(IEmailSender emailSender)
 
 ### ความล้มเหลวในการ dispatch
 
-เมื่อ handler throw หลังจาก commit สำเร็จแล้ว การบันทึกจะแสดง `DomainEventDispatchException` ออกมา ห้ามลองบันทึกซ้ำ — ข้อมูลถูกบันทึกไปแล้ว; event ที่ไปไม่ถึง handler อยู่ใน `UndeliveredEvents` (event ที่ล้มเหลวอยู่ตัวแรก ตามด้วย event ที่ยังไม่ได้พยายามส่ง) พร้อมให้นำไปจัดการหรือ replay unit of work ของ EF Core ล้าง event ของแต่ละ aggregate ก่อน dispatch ดังนั้น event ที่ handler raise ระหว่าง dispatch จะคงอยู่สำหรับ commit ครั้งถัดไป และมัน dispatch ด้วย `CancellationToken.None` ดังนั้น request ที่ถูกยกเลิกจะไม่สามารถขัดจังหวะการส่ง event ของการเปลี่ยนแปลงที่บันทึกไปแล้ว
+เมื่อ handler throw หลังจาก commit สำเร็จแล้ว การบันทึกจะ throw `DomainEventDispatchException` ออกมา
+
+- ห้ามลองบันทึกซ้ำ เพราะข้อมูลบันทึกไปแล้ว
+- event ที่ไปไม่ถึง handler อยู่ใน `UndeliveredEvents` พร้อมให้นำไปจัดการหรือ replay event ที่ล้มเหลวอยู่ตัวแรก ตามด้วย event ที่ยังไม่ได้พยายามส่ง
+
+unit of work ของ EF Core dispatch ดังนี้:
+
+- ล้าง event ของแต่ละ aggregate ก่อน dispatch ดังนั้น event ที่ handler raise ระหว่าง dispatch จะคงอยู่สำหรับ commit ครั้งถัดไป
+- dispatch ด้วย `CancellationToken.None` ดังนั้น request ที่ยกเลิกไปแล้วจะขัดจังหวะการส่ง event ของการเปลี่ยนแปลงที่บันทึกไปแล้วไม่ได้
 
 ### เชื่อมต่อกับ mediator
 
-dispatcher ตัว default แทนที่ได้: ลงทะเบียน `IDomainEventDispatcher` ของคุณเอง (ก่อนหรือแทน `AddDomainEventDispatcher` — TryAdd จะคงของเดิมไว้) เพื่อเชื่อมต่อไปยัง mediator หรือ message dispatcher ตัวอย่างด้านล่างใช้กับ `IMediator` แบบ MediatR ที่ `Publish` รับ object ใดก็ได้:
+dispatcher ตัว default แทนที่ได้ ลงทะเบียน `IDomainEventDispatcher` ของคุณเองเพื่อเชื่อมต่อไปยัง mediator หรือ message dispatcher ให้ลงทะเบียนก่อนหรือแทน `AddDomainEventDispatcher` เพราะ TryAdd จะคงตัวที่ลงทะเบียนไว้แล้ว
+
+ตัวอย่างด้านล่างใช้กับ `IMediator` แบบ MediatR ที่ `Publish` รับ object ใดก็ได้:
 
 ```csharp
 using Athenex.Whimclean.Domain.Events;
@@ -97,18 +125,18 @@ public sealed class MediatorDomainEventDispatcher(IMediator mediator)
 services.AddScoped<IDomainEventDispatcher, MediatorDomainEventDispatcher>();
 ```
 
-สำหรับ `martinothamar/Mediator` แบบ source-generated แพ็กเกจ `Athenex.Whimclean.Mediator` มีสะพานเชื่อมนี้ให้แล้วในชื่อ `AddMediatorDomainEventDispatcher()`; ดู [README ของแพ็กเกจนั้น](../Athenex.Whimclean.Mediator/README-TH.md)
-
-แพ็กเกจนี้จงใจไม่เลือก MediatR, EF Core, ผู้ให้บริการฐานข้อมูล, Identity หรือ multitenancy
+สำหรับ `martinothamar/Mediator` แบบ source-generated แพ็กเกจ `Athenex.Whimclean.Mediator` มีสะพานเชื่อมนี้ให้แล้วในชื่อ `AddMediatorDomainEventDispatcher()` ดู [README ของแพ็กเกจนั้น](../Athenex.Whimclean.Mediator/README-TH.md)
 
 ## ตัวระบุสำหรับ seed แบบ deterministic
 
-`DeterministicGuid.Create(parentId, key)` (ใน `Athenex.Whimclean.Infrastructure.Seeding`) สร้างตัวระบุที่คงที่จาก id ของ parent และ key โดย hash ทั้งสองด้วย SHA-256 แถวที่ seed ไว้ เช่น system role จึงได้ id เดียวกันในทุก environment และ seeder ยังคง idempotent overload `Create(key)` ใช้ `Guid.Empty` เป็น parent สำหรับแถว seed ระดับบนสุด:
+`DeterministicGuid.Create(parentId, key)` (ใน `Athenex.Whimclean.Infrastructure.Seeding`) สร้างตัวระบุที่คงที่จาก id ของ parent และ key โดย hash ทั้งสองด้วย SHA-256 แถวที่ seed ไว้ เช่น system role จึงได้ id เดียวกันในทุก environment และ seeder ยังคง idempotent
 
 ```csharp
 using Athenex.Whimclean.Infrastructure.Seeding;
 
 var ownerRoleId = DeterministicGuid.Create(tenantId, "owner");
 ```
+
+overload `Create(key)` ใช้ `Guid.Empty` เป็น parent สำหรับแถว seed ระดับบนสุด
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean

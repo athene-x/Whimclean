@@ -4,14 +4,23 @@
 
 adapter ของ FastEndpoints สำหรับ [`Athenex.Whimclean.Api.AspNetCore`](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.AspNetCore/README-TH.md) ซึ่งเป็นแพ็กเกจ API หลักของ Whimclean ติดตั้งในแอปพลิเคชันที่เขียน endpoint ด้วย FastEndpoints
 
-adapter ดูแลเฉพาะส่วนที่เป็นของ FastEndpoints โดยเฉพาะ:
+adapter ดูแลเฉพาะส่วนที่เกี่ยวกับ FastEndpoints โดยตรง:
 
 - การลงทะเบียน FastEndpoints และการค้นหา endpoint รวมถึงการค้นหา validator ธรรมดาของ FluentValidation
 - เอกสาร OpenAPI ของ FastEndpoints
-- การแสดงผลความล้มเหลวของ validation ของ FastEndpoints เป็น error body ร่วม
+- การแสดงความล้มเหลวของ validation ของ FastEndpoints เป็น error body ร่วม
 - การ bind filter ของ `ListQueryRequest` แบบทั้งค่า
 
-ส่วนที่เหลือมาจากแพ็กเกจหลักและทำงานเหมือนกันทั้งสองรูปแบบ: error body และการ map exception, response ตาม status code, การ map `Result`, สัญญา `ListQueryRequest` และ validator ของมัน, การ resolve ผู้ใช้ปัจจุบัน, health endpoint, rate limit และ options ที่ผ่านการตรวจสอบ
+ส่วนที่เหลือมาจากแพ็กเกจหลัก และทำงานเหมือนกันทั้งสองรูปแบบ:
+
+- error body และการ map exception
+- response ตาม status code
+- การ map `Result`
+- สัญญา `ListQueryRequest` และ validator ของมัน
+- การ resolve ผู้ใช้ปัจจุบัน
+- health endpoint
+- rate limit
+- options ที่ผ่านการตรวจสอบ
 
 ## สารบัญ
 
@@ -52,9 +61,9 @@ app.Run();
 ด้วยการตั้งค่านี้:
 
 - endpoint ทุกตัวอยู่ภายใต้ `/api/v1`
-- validator ถูกค้นพบและรันก่อน endpoint เมื่อไม่ผ่านจะตอบ 400 `Validation.Failed`
-- ความล้มเหลวทุกแบบ ตั้งแต่ exception ที่ถูก throw ไปจนถึง 404 ที่ไม่มี body ตอบด้วย error body ร่วมตามที่อธิบายใน [error response](#error-response)
-- ค่า `filters` ที่ซ้ำกันใน query ของ `ListQueryRequest` ถูก bind ทั้งค่า
+- ระบบค้นพบ validator และรันก่อน endpoint เมื่อไม่ผ่านจะตอบ 400 `Validation.Failed`
+- ความล้มเหลวทุกแบบ ตั้งแต่ exception ที่ throw ออกมา ไปจนถึง 404 ที่ไม่มี body ตอบด้วย error body ร่วมตามที่อธิบายใน [error response](#error-response)
+- ค่า `filters` ที่ซ้ำกันใน query ของ `ListQueryRequest` จะ bind ทั้งค่า
 
 ## อ้างอิงการลงทะเบียน
 
@@ -90,9 +99,14 @@ builder.Services.AddFastEndpointsApi(document =>
 
 ### การค้นหา validator
 
-FastEndpoints จับคู่ request DTO แต่ละตัวกับ validator ของมันตอนเริ่มระบบ adapter เปิด `IncludeAbstractValidators` ดังนั้น validator จะสืบทอดจาก `Validator<TRequest>` ของ FastEndpoints หรือสืบทอดโดยตรงจาก `AbstractValidator<TRequest>` ของ FluentValidation ก็ได้ นี่คือสิ่งที่ทำให้ validator ที่สืบทอดจาก `ListQueryRequestValidator<TRequest>` ของแพ็กเกจหลักถูกค้นพบ
+FastEndpoints จับคู่ request DTO แต่ละตัวกับ validator ของมันตอนเริ่มระบบ adapter เปิด `IncludeAbstractValidators` ดังนั้น validator สืบทอดจากคลาสใดก็ได้ต่อไปนี้:
 
-เนื่องจากคลาสที่สืบทอดจาก `AbstractValidator<T>` ทุกตัวใน assembly ที่สแกนจะถูกค้นพบ ให้จำกัดการสแกนเมื่อ assembly มี validator ที่ไม่ใช่ validator ของ request:
+- `Validator<TRequest>` ของ FastEndpoints
+- `AbstractValidator<TRequest>` ของ FluentValidation โดยตรง
+
+ด้วยเหตุนี้ ระบบจึงค้นพบ validator ที่สืบทอดจาก `ListQueryRequestValidator<TRequest>` ของแพ็กเกจหลัก
+
+ระบบค้นพบคลาสที่สืบทอดจาก `AbstractValidator<T>` ทุกตัวใน assembly ที่สแกน ให้จำกัดการสแกนเมื่อ assembly มี validator ที่ไม่ใช่ validator ของ request:
 
 ```csharp
 builder.Services.AddFastEndpointsApi(
@@ -104,7 +118,7 @@ validator ที่สืบทอดจาก `AbstractValidator<TRequest>` ใ
 
 ### response ของการตรวจสอบ
 
-ความล้มเหลวถูกแสดงผลผ่าน `ValidationHttpMapper` ของแพ็กเกจหลัก body จึงตรงกับ Minimal API ทุกประการ:
+ระบบแสดงความล้มเหลวผ่าน `ValidationHttpMapper` ของแพ็กเกจหลัก body จึงตรงกับ Minimal API ทุกประการ:
 
 ```json
 {
@@ -150,7 +164,11 @@ public sealed class ListTenantsEndpoint(ITenantQueries queries)
 
 พารามิเตอร์ของ query string, กฎการตรวจสอบ และเมธอด allow-list อธิบายไว้ในหัวข้อ [endpoint แบบรายการ](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.AspNetCore/README-TH.md#endpoint-แบบรายการ) ของแพ็กเกจหลัก
 
-`UseFastEndpointsApi` ลงทะเบียน `ListQueryBinding.KeepListQueryFiltersWhole` ซึ่ง bind ค่า `filters` ที่ซ้ำกันแต่ละค่าตามที่ได้รับ เพื่อให้ค่า `in` ที่คั่นด้วยจุลภาค (`status:in:draft,published`) อยู่ใน filter เดียว เรียกเองเฉพาะเมื่อตั้งค่า `UseFastEndpoints` โดยตรง
+### การ bind filter
+
+`UseFastEndpointsApi` ลงทะเบียน `ListQueryBinding.KeepListQueryFiltersWhole` เมธอดนี้ bind ค่า `filters` ที่ซ้ำกันแต่ละค่าตามที่ได้รับ ค่า `in` ที่คั่นด้วยจุลภาค (`status:in:draft,published`) จึงอยู่ใน filter เดียว
+
+เรียกเมธอดนี้เองเฉพาะเมื่อตั้งค่า `UseFastEndpoints` โดยตรง
 
 ## error response
 
@@ -175,7 +193,7 @@ public sealed class ListTenantsEndpoint(ITenantQueries queries)
 | response จบด้วย 404 โดยไม่มี body | 404 | `Resource.NotFound` |
 | exception อื่นใด | 500 | `Server.UnexpectedError` |
 
-รายละเอียดของ exception ที่ไม่คาดคิดถูกบันทึก log และไม่ส่งกลับให้ client
+ระบบบันทึกรายละเอียดของ exception ที่ไม่คาดคิดลง log และไม่ส่งกลับให้ client เด็ดขาด
 
 ### การคืน error ของ domain จาก endpoint
 
@@ -191,11 +209,22 @@ if (result.IsFailure)
 }
 ```
 
-`ErrorType` map เป็น status code เช่นเดียวกับแพ็กเกจหลัก: `Validation` 400, `Unauthorized` 401, `Forbidden` 403, `NotFound` 404, `Conflict` 409, `Failure` 500
+`ErrorType` map เป็น status code เช่นเดียวกับแพ็กเกจหลัก:
+
+| `ErrorType` | HTTP |
+| --- | ---: |
+| `Validation` | 400 |
+| `Unauthorized` | 401 |
+| `Forbidden` | 403 |
+| `NotFound` | 404 |
+| `Conflict` | 409 |
+| `Failure` | 500 |
 
 ### การเพิ่มการ map exception
 
-ลงทะเบียน `IApiExceptionMapper`; ดู [การเพิ่มการ map exception](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.AspNetCore/README-TH.md#การเพิ่มการ-map-exception) ในแพ็กเกจหลัก mapper ถูกตรวจตามลำดับการลงทะเบียนและตัวแรกที่ตรงจะถูกใช้
+ลงทะเบียน `IApiExceptionMapper` ดู [การเพิ่มการ map exception](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.AspNetCore/README-TH.md#การเพิ่มการ-map-exception) ในแพ็กเกจหลัก
+
+ระบบตรวจ mapper ตามลำดับการลงทะเบียน ตัวแรกที่ตรงจะมีผล
 
 ---
 

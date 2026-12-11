@@ -1,6 +1,6 @@
 # Athenex.Whimclean.Domain
 
-[ภาษาไทย](README-TH.md)
+[ภาษาไทย](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Domain/README-TH.md)
 
 Small, dependency-free domain building blocks for .NET 10 and .NET 11 applications.
 
@@ -33,9 +33,13 @@ public sealed class Order : AggregateRoot<Guid>
 }
 ```
 
-`Entity<TId>` rejects a default-valued id in its constructor and compares entities by runtime type and `Id`; two entities whose id is still the default are never equal. `DomainEvent` is an abstract record that gives every event a version 7 `EventId`.
+- `Entity<TId>` rejects a default-valued id in its constructor.
+- `Entity<TId>` compares entities by runtime type and `Id`. Two entities whose id is still the default are never equal.
+- `DomainEvent` is an abstract record that gives every event a version 7 `EventId`.
 
-Infrastructure reads `DomainEvents` and calls `ClearDomainEvents()` after successful dispatch. `ClearDomainEvents()` is implemented explicitly on `IHasDomainEvents`, so it is reachable through that interface and stays off the aggregate's public surface.
+Infrastructure reads `DomainEvents` and calls `ClearDomainEvents()` after successful dispatch.
+
+`ClearDomainEvents()` is implemented explicitly on `IHasDomainEvents`, so it is reachable only through that interface and stays off the aggregate's public surface.
 
 ## Operation results
 
@@ -50,20 +54,62 @@ Result<Guid> CreateOrder(bool valid) => valid
         Error.Validation("Order.Invalid", "The order is invalid."));
 ```
 
-Available error factories are `Error.Failure`, `Error.Validation`, `Error.NotFound`, `Error.Conflict`, `Error.Unauthorized` and `Error.Forbidden`; each sets the matching `ErrorType`. Check `IsSuccess` or `IsFailure` before reading `Result<TValue>.Value`, which throws on a failed result. Values and errors convert implicitly to results, and `Match`, `Map` and `Bind` chain results without unwrapping them.
+Each error factory sets the matching `ErrorType`:
+
+| Factory | Meaning |
+| --- | --- |
+| `Error.Failure` | An unexpected or unclassified fault, when no more specific factory applies. |
+| `Error.Validation` | The input was malformed or violated a business rule. |
+| `Error.NotFound` | The requested resource does not exist or is not visible to the caller. |
+| `Error.Conflict` | The operation clashes with the current state of the system. |
+| `Error.Unauthorized` | The caller lacks a valid identity. |
+| `Error.Forbidden` | The caller's identity is known but they are not permitted to perform the operation. |
+
+Read and combine results as follows:
+
+- Check `IsSuccess` or `IsFailure` before reading `Result<TValue>.Value`, which throws on a failed result.
+- Values and errors convert implicitly to results.
+- `Match`, `Map` and `Bind` chain results without unwrapping them.
 
 ## Behaviors
 
-`IActivatable` (an `IsActive` flag, in `Athenex.Whimclean.Domain.Behaviors`) marks records an operator can switch on and off. Inactive rows stay visible unless a query opts in with `WhereActive()` from the Application package.
+`IActivatable` (an `IsActive` flag, in `Athenex.Whimclean.Domain.Behaviors`) marks records an operator can switch on and off:
+
+```csharp
+using Athenex.Whimclean.Domain.Behaviors;
+
+public sealed class MenuItem : IActivatable
+{
+    public bool IsActive { get; private set; } = true;
+
+    public void Deactivate() => IsActive = false;
+}
+```
+
+Inactive rows stay visible unless a query opts in with `WhereActive()` from the Application package.
 
 ## Persistence concerns are not in this package
 
-Audit stamps (`CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`) and soft deletion (`IsDeleted`, `DeletedAt`, `DeletedBy`) are shadow properties managed by `AuditableDbContext` in `Athenex.Whimclean.Infrastructure.EntityFrameworkCore`. An entity type opts into them with `HasAuditStamps()` and `HasSoftDelete()` in the EF model configuration, so aggregates declare no persistence fields. An aggregate that needs a value such as `CreatedAt` for a business rule may declare that property itself; the context then stamps the declared property instead of adding a shadow one.
+Since 2.0, audit stamps and soft deletion are shadow properties. `AuditableDbContext` in [`Athenex.Whimclean.Infrastructure.EntityFrameworkCore`](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Infrastructure.EntityFrameworkCore/README.md) manages them.
+
+An entity type opts into them in the EF model configuration (`ConfigureModel`), so aggregates declare no persistence fields:
+
+| Concern | Shadow properties | Opt in with |
+| --- | --- | --- |
+| Audit stamps | `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy` | `HasAuditStamps()` |
+| Soft deletion | `IsDeleted`, `DeletedAt`, `DeletedBy` | `HasSoftDelete()` |
+
+An aggregate that needs a value such as `CreatedAt` for a business rule may declare that property itself. The context then stamps the declared property instead of adding a shadow one.
 
 This package contains no EF Core, ASP.NET Core, Identity, PostgreSQL, or multitenancy dependency.
 
 ## Text normalization
 
-`TextNormalizer` in `Athenex.Whimclean.Domain.Text` is a static helper. `NormalizeWhitespace` trims and collapses runs of whitespace into single spaces; `NormalizeSlug` additionally lower-cases the value and turns whitespace, hyphens and underscores into single hyphens, for values that end up in URLs or DNS labels.
+`TextNormalizer` in `Athenex.Whimclean.Domain.Text` is a static helper:
+
+| Method | What it does |
+| --- | --- |
+| `NormalizeWhitespace` | Trims and collapses runs of whitespace into single spaces. |
+| `NormalizeSlug` | Additionally lower-cases the value and turns whitespace, hyphens and underscores into single hyphens. For values that end up in URLs or DNS labels. |
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

@@ -1,6 +1,6 @@
 # Athenex.Whimclean.Api.AspNetCore
 
-[ภาษาไทย](README-TH.md)
+[ภาษาไทย](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.AspNetCore/README-TH.md)
 
 The primary API package for Whimclean applications. It targets ASP.NET Core Minimal APIs and provides:
 
@@ -79,7 +79,7 @@ With this setup:
 
 ## OpenAPI
 
-`AddMinimalApi` registers the document; `UseMinimalApi` maps it at `/openapi/{documentName}.json`.
+`AddMinimalApi` registers the document. `UseMinimalApi` maps it at `/openapi/{documentName}.json`.
 
 Customize the document through `OpenApiOptions`:
 
@@ -108,12 +108,12 @@ if (app.Environment.IsDevelopment())
 ### How it works
 
 1. `MapApiGroup` (or `WithRequestValidation`) attaches an endpoint filter factory to the group or endpoint.
-2. At startup, the factory inspects each handler once and remembers the parameters whose type has an `IValidator<T>` registered. Endpoints with no such parameter run unchanged.
+2. At startup, the factory inspects each handler once and remembers the parameters whose type has an `IValidator<T>` registered. Endpoints with no such parameter run unchanged, at no extra cost.
 3. Per request, the remembered arguments are validated in parameter order. The first failure short-circuits the handler with 400 `Validation.Failed`.
 
 ### Writing a validator
 
-A validator is an ordinary FluentValidation `AbstractValidator<T>`; `AddApiValidatorsFromAssembly` registers it. Dependencies come through the constructor.
+A validator is an ordinary FluentValidation `AbstractValidator<T>`. `AddApiValidatorsFromAssembly` registers it. Dependencies come through the constructor.
 
 ```csharp
 using FluentValidation;
@@ -176,7 +176,19 @@ if (!result.IsValid)
 | `page` | One-based page number | `1` |
 | `size` | Items per page | `10` |
 
-`ListQueryParser` in `Athenex.Whimclean.Api.AspNetCore.Queries` turns these raw values into `ListQueryOptions`. `sort` is a comma-separated list of field names with a `-` prefix for descending; each `filters` entry is `field:operator:value` with the operators `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `cn` (contains), `sw`, `ew` and `in` (comma-separated values); operator codes are case-insensitive. `Parse`, `ParseSort` and `ParseFilters` throw `FormatException` on bad input; `TryParseFilter` and `TryParseSort` report a readable error without throwing, which `ListQueryRequestValidator<TRequest>` uses. The `filter` expression is described under [Filter expressions](#filter-expressions).
+Syntax of `sort` and `filters`:
+
+- `sort` is a comma-separated list of field names. A `-` prefix means descending.
+- Each `filters` entry is `field:operator:value`.
+- The operators are `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `cn` (contains), `sw`, `ew` and `in` (comma-separated values).
+- Operator codes are case-insensitive.
+
+The `filter` expression is described under [Filter expressions](#filter-expressions).
+
+`ListQueryParser` in `Athenex.Whimclean.Api.AspNetCore.Queries` turns these raw values into `ListQueryOptions`:
+
+- `Parse`, `ParseSort` and `ParseFilters` throw `FormatException` on bad input.
+- `TryParseFilter` and `TryParseSort` report a readable error without throwing. `ListQueryRequestValidator<TRequest>` uses them.
 
 ### Defining the request and validator
 
@@ -221,7 +233,9 @@ The base validator rejects:
 - a request that sends both `filters` and `filter`;
 - `page` below 1, and `size` outside 1 to `ListQueryOptions.MaximumSize`;
 - more than `ListQueryOptions.MaximumFilters` filters;
-- a `filter` expression longer than `ListQueryParser.MaximumFilterLength` characters, with more than `ListQueryOptions.MaximumFilterTerms` comparisons, or nested deeper than `ListQueryOptions.MaximumFilterDepth` groups;
+- a `filter` expression longer than `ListQueryParser.MaximumFilterLength` characters;
+- a `filter` expression with more than `ListQueryOptions.MaximumFilterTerms` comparisons;
+- a `filter` expression nested deeper than `ListQueryOptions.MaximumFilterDepth` groups;
 - an `or` in a `filter` expression that the endpoint has not allowed;
 - a `searchTerm` longer than `ListQueryOptions.MaximumSearchLength`.
 
@@ -236,7 +250,11 @@ The allow-lists add endpoint-specific rules:
 | `AllowOrWithin(params string[] fields)` | A `filter` expression may join comparisons of the same field with `or`, for each field given. |
 | `AllowOrAcross(params string[] fields)` | A `filter` expression may join comparisons of any of these fields with `or`, across the fields and within each. Takes at least two fields. |
 
-Once any filter field is allowed, filters naming other fields are rejected. Without an allow-list every field passes and the query ignores what it does not know. Rejections name the offending field, operator or value, for example `Sort field 'email' is not supported.`
+How the allow-lists behave:
+
+- Once any filter field is allowed, filters naming other fields are rejected.
+- Without an allow-list, every field passes and the query ignores what it does not know.
+- Rejections name the offending field, operator or value, for example `Sort field 'email' is not supported.`
 
 ### Filter expressions
 
@@ -246,16 +264,22 @@ Repeated `filters` values are always joined with `and`. When an endpoint needs `
 ?filter=(status eq 'Active' or status eq 'Suspended') and age ge 18
 ```
 
+#### Syntax
+
 | Part | Accepted |
 | --- | --- |
 | Comparisons | `eq`, `ne`, `gt`, `ge`, `lt`, `le` |
 | Text functions | `contains(field,'text')`, `startswith(field,'text')`, `endswith(field,'text')` |
-| Logic | `and`, `or` and parentheses; `and` binds tighter than `or` |
+| Logic | `and`, `or` and parentheses. `and` binds tighter than `or`. |
 | Text values | Single-quoted, with `''` for a quote inside the text |
 | Bare values | Numbers, `true`, `false`, GUIDs, dates (`2026-01-31`) and date-times (`2026-01-31T08:00:00Z`) |
 | Rejected | `in`, `not`, `null`, arithmetic and every other function |
 
-Keywords are case-insensitive. A `+` in a date-time offset must be sent as `%2B`. An expression holds at most 1,000 characters, 20 comparisons and 3 levels of nested groups; `(a or b) and c` has two levels.
+- Keywords are case-insensitive.
+- A `+` in a date-time offset must be sent as `%2B`.
+- An expression holds at most 1,000 characters, 20 comparisons and 3 levels of nested groups. `(a or b) and c` has two levels.
+
+#### Allowing `or`
 
 The field allow-list applies to every comparison in the expression, with the same operators and value checks as `filters`. Every `or` is rejected until the validator allows it:
 
@@ -274,11 +298,31 @@ public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembers
 }
 ```
 
-With this validator `status eq 'Active' or status eq 'Suspended'` and `assignee eq <id> or leader eq <id>` pass, and `status eq 'Active' or assignee eq <id>` is rejected with `Filter cannot join 'assignee', 'status' with 'or'.`
+With this validator:
 
-`ToListQueryOptions()` puts the expression in `ListQueryOptions.Filter` as a tree of `FilterTerm` and `FilterGroup` nodes. While the expression only uses `and`, `ListQueryOptions.Filters` still lists its comparisons, so a query written for `filters` handles it unchanged. Once it holds an `or`, `Filters` throws `InvalidOperationException` and the query must apply `Filter`; `ApplyFilter` in `Athenex.Whimclean.Infrastructure.EntityFrameworkCore` does that. Allow `or` in the validator only for endpoints whose query reads `Filter`.
+- `status eq 'Active' or status eq 'Suspended'` passes.
+- `assignee eq <id> or leader eq <id>` passes.
+- `status eq 'Active' or assignee eq <id>` is rejected with `Filter cannot join 'assignee', 'status' with 'or'.`
 
-The syntax sits behind `IFilterParser`, and `ODataFilterParser.Instance` is the default. To accept another syntax, implement the interface and override `GetFilterParser()` on the request class; the validator rules, `ListQueryOptions` and the query stay the same. Outside a request, `ListQueryParser.Parse(searchTerm, sort, filters, filter, page, size, filterParser)` does the same parsing and throws `FormatException`, and `TryParseFilterExpression` reports the error without throwing.
+#### Reading the expression in a query
+
+`ToListQueryOptions()` puts the expression in `ListQueryOptions.Filter` as a tree of `FilterTerm` and `FilterGroup` nodes.
+
+- While the expression only uses `and`, `ListQueryOptions.Filters` still lists its comparisons. A query written for `filters` handles it unchanged.
+- Once it holds an `or`, `Filters` throws `InvalidOperationException` and the query must apply `Filter`. `ApplyFilter` in `Athenex.Whimclean.Infrastructure.EntityFrameworkCore` does that.
+
+Allow `or` in the validator only for endpoints whose query reads `Filter`.
+
+#### Accepting another syntax
+
+The syntax sits behind `IFilterParser`. `ODataFilterParser.Instance` is the default.
+
+To accept another syntax, implement the interface and override `GetFilterParser()` on the request class. The validator rules, `ListQueryOptions` and the query stay the same.
+
+Outside a request:
+
+- `ListQueryParser.Parse(searchTerm, sort, filters, filter, page, size, filterParser)` does the same parsing and throws `FormatException`.
+- `TryParseFilterExpression` reports the error without throwing.
 
 ## Error responses
 
@@ -303,11 +347,12 @@ Every failure response uses the same body:
 | Response ended with 404 and no body | 404 | `Resource.NotFound` |
 | Any other exception | 500 | `Server.UnexpectedError` |
 
-Unexpected exception details are logged and never returned to the client. A request aborted by the client produces no body and is logged at debug level.
+- Unexpected exception details are logged and never returned to the client.
+- A request aborted by the client produces no body and is logged at debug level.
 
 ### Adding an exception mapping
 
-Implement `IApiExceptionMapper` and register it. Mappers are probed in registration order and the first match wins; the built-in `DefaultApiExceptionMapper` is registered with `TryAddEnumerable`, so additional mappers never replace it.
+Implement `IApiExceptionMapper` and register it:
 
 ```csharp
 using Athenex.Whimclean.Api.AspNetCore.Errors;
@@ -333,7 +378,9 @@ public sealed class OrderApiExceptionMapper : IApiExceptionMapper
 builder.Services.AddSingleton<IApiExceptionMapper, OrderApiExceptionMapper>();
 ```
 
-`Athenex.Whimclean.Api.AspNetCore.Multitenancy` contributes its tenant mappings through the same extension point.
+- Mappers are probed in registration order and the first match wins.
+- The built-in `DefaultApiExceptionMapper` is registered with `TryAddEnumerable`, so additional mappers never replace it.
+- `Athenex.Whimclean.Api.AspNetCore.Multitenancy` contributes its tenant mappings through the same extension point.
 
 ## Mapping results to HTTP
 
@@ -349,6 +396,8 @@ api.MapGet("orders/{id:guid}", async (Guid id, IMediator mediator) =>
 });
 ```
 
+The status code follows `ErrorType`:
+
 | `ErrorType` | HTTP |
 | --- | ---: |
 | `Validation` | 400 |
@@ -360,7 +409,9 @@ api.MapGet("orders/{id:guid}", async (Guid id, IMediator mediator) =>
 
 ## Current user
 
-Whimclean does not store users or credentials. Authenticate with any provider that populates `HttpContext.User` (Keycloak, Microsoft Entra ID, Auth0, ASP.NET Core Identity) and choose how the authenticated principal becomes the `ICurrentUser<TUserId>` that the auditing write boundary consumes.
+Whimclean does not store users or credentials. Authenticate with any provider that populates `HttpContext.User` (Keycloak, Microsoft Entra ID, Auth0, ASP.NET Core Identity).
+
+Then choose how the authenticated principal becomes the `ICurrentUser<TUserId>` that the auditing write boundary consumes.
 
 ### From claims
 
@@ -384,7 +435,8 @@ The default claim type is `ClaimTypes.NameIdentifier`, which JWT bearer authenti
 builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub");
 ```
 
-`TUserId` must implement `IParsable<TUserId>`. Registration uses `TryAddScoped`, so an application-supplied `ICurrentUser<TUserId>` (for example a background-job system user) wins.
+- `TUserId` must implement `IParsable<TUserId>`.
+- Registration uses `TryAddScoped`, so an application-supplied `ICurrentUser<TUserId>` (for example a background-job system user) wins.
 
 ### From a local user table
 
@@ -411,7 +463,10 @@ app.UseAuthentication();
 app.UseLocalUserResolution<Guid>();
 ```
 
-`AddLocalUserResolution` registers the scoped `RequestCurrentUser<TUserId>` as `ICurrentUser<TUserId>` (via `TryAddScoped`) and as `ICurrentUserInitializer<TUserId>`, so a startup bootstrap can attribute its writes after resolving its own user. The middleware reads the subject from the claim named by `ClaimsCurrentUserOptions.ClaimType` and calls the lookup. A default (empty) identifier means no local user: the current user stays unset and the write boundary rejects writes. Place the middleware after authentication and before anything that reads the current user, such as tenant resolution and authorization.
+- `AddLocalUserResolution` registers the scoped `RequestCurrentUser<TUserId>` as `ICurrentUser<TUserId>` (via `TryAddScoped`) and as `ICurrentUserInitializer<TUserId>`. A startup bootstrap can therefore attribute its writes after resolving its own user.
+- The middleware reads the subject from the claim named by `ClaimsCurrentUserOptions.ClaimType` and calls the lookup.
+- A default (empty) identifier means no local user. The current user stays unset and the write boundary rejects writes.
+- Place the middleware after authentication and before anything that reads the current user, such as tenant resolution and authorization.
 
 ## Operations
 
@@ -421,7 +476,9 @@ using Athenex.Whimclean.Api.AspNetCore.Operations;
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApplicationDbContext>(tags: [HealthCheckTags.Ready]);
 builder.Services.AddRequestRateLimiting(builder.Configuration);
+builder.Services.AddTrustedProxies(builder.Configuration);
 
+app.UseForwardedHeaders();   // first, before anything reads the client address
 app.UseAuthentication();
 app.UseRateLimiter();
 app.MapHealthEndpoints();
@@ -433,25 +490,66 @@ app.MapHealthEndpoints();
 
 | Path | Behavior |
 | --- | --- |
-| `/health/live` | Answers as soon as the process serves requests; runs no checks. |
+| `/health/live` | Answers as soon as the process serves requests. Runs no checks. |
 | `/health/ready` | Runs the checks tagged `HealthCheckTags.Ready`. |
 
-Both paths can be changed through the `livePath` and `readyPath` parameters. `AddDbContextCheck` comes from `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore`.
+- Both paths can be changed through the `livePath` and `readyPath` parameters.
+- `AddDbContextCheck` comes from `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore`.
 
 ### Rate limiting
 
-`AddRequestRateLimiting` adds a global fixed window per caller, keyed by the `sub` claim (`user:{sub}`) or, for anonymous requests, the remote address (`ip:{address}`). Rejections answer 429.
+`AddRequestRateLimiting` adds a global fixed window per caller:
 
-| Setting (`RateLimiting` section) | Default |
-| --- | ---: |
-| `PermitLimit` | 300 |
-| `WindowSeconds` | 60 |
+- A caller is keyed by its subject (`user:{subject}`): the `sub` claim, or `ClaimTypes.NameIdentifier` when the principal has no `sub`. JWT bearer authentication renames `sub` to that claim unless inbound claim mapping is off.
+- A request without a subject, such as an anonymous one, is keyed by the remote address (`ip:{address}`).
+- Rejections answer 429.
 
-The options are checked with `RequestRateLimitOptions.Validate()` at registration: a permit limit or window that is not positive throws `InvalidOperationException` naming the setting. An overload takes a `RequestRateLimitOptions` instance instead of configuration.
+| Setting (`RateLimiting` section) | Default | Meaning |
+| --- | ---: | --- |
+| `PermitLimit` | 300 | Requests a caller may make per window. |
+| `WindowSeconds` | 60 | Window length in seconds. |
+
+The options are checked with `RequestRateLimitOptions.Validate()` at registration. A permit limit or window that is not positive throws `InvalidOperationException` with a message naming both settings.
+
+An overload takes a `RequestRateLimitOptions` instance instead of configuration.
+
+Behind a reverse proxy the remote address is the proxy's, so every anonymous caller would share one window. Register the proxy as described next.
+
+### Behind a reverse proxy
+
+`AddTrustedProxies` tells the framework's forwarded-headers middleware which proxies to believe. Call `app.UseForwardedHeaders()` as the first middleware.
+
+- From a trusted proxy, `X-Forwarded-For` becomes the remote address. The rate limiter uses it and the audit log records it.
+- From a trusted proxy, `X-Forwarded-Proto` becomes the request scheme.
+- From anyone else the headers are ignored, so a caller that reaches the application directly cannot set its own address.
+
+| Setting (`TrustedProxies` section) | Default | Meaning |
+| --- | --- | --- |
+| `Addresses` | none | IP addresses of trusted proxies. |
+| `Networks` | none | Networks trusted proxies connect from, in CIDR notation. |
+| `ForwardLimit` | 1 | Number of proxies between the client and the application. |
+
+```json
+{
+  "TrustedProxies": {
+    "Networks": [ "172.18.0.0/16" ]
+  }
+}
+```
+
+What to list:
+
+- A proxy on the loopback interface is always trusted, so a proxy on the same host needs no setting.
+- When the proxy runs in a container, list the subnet of the Docker network it shares with the application (`docker network inspect <network>`).
+- List only what the proxy uses. Every address in a trusted network can set the client address.
+
+The options are checked with `TrustedProxyOptions.Validate()` at registration. An address or network that cannot be parsed, or a forward limit that is not positive, throws `InvalidOperationException` naming the setting.
+
+An overload takes a `TrustedProxyOptions` instance instead of configuration.
 
 ## Validated options
 
-`AddValidatedOptions` binds an options class to a configuration section and validates it when the host starts, so a misconfigured deployment fails at boot with a message naming the setting:
+`AddValidatedOptions` binds an options class to a configuration section and validates it when the host starts. A misconfigured deployment therefore fails at boot with a message naming the setting:
 
 ```csharp
 using Athenex.Whimclean.Api.AspNetCore.Configuration;
@@ -464,7 +562,15 @@ builder.Services.AddValidatedOptions<EmailOptions>(
 
 The validation delegate returns a failure message, or `null` when the options are valid.
 
-`ConfigurationPlaceholder.IsUnset` recognizes the `<set-via-user-secrets>` marker (`ConfigurationPlaceholder.Value`) committed in `appsettings.json` for values that must come from user secrets or the environment. A missing or blank value also counts as unset.
+### Placeholder values
+
+`ConfigurationPlaceholder.IsUnset` recognizes the `<set-via-user-secrets>` marker (`ConfigurationPlaceholder.Value`). The marker is committed in `appsettings.json` for values that must come from user secrets or the environment. A missing or blank value also counts as unset.
+
+The same type is in `Athenex.Whimclean.Application.Configuration`:
+
+- It is for code outside the API layer, such as infrastructure that reads a connection string.
+- The one in this package forwards to it.
+- Import one of the two namespaces in a file, not both, or the name is ambiguous.
 
 ---
 

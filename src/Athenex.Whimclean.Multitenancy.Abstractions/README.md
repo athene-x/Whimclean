@@ -1,8 +1,10 @@
 # Athenex.Whimclean.Multitenancy.Abstractions
 
-[ภาษาไทย](README-TH.md)
+[ภาษาไทย](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Multitenancy.Abstractions/README-TH.md)
 
-Dependency-free contracts for optional multitenancy. The consuming application owns tenant management; this package defines only integration boundaries. All types live in the `Athenex.Whimclean.Multitenancy` namespace.
+Dependency-free contracts for optional multitenancy. The consuming application owns tenant management. This package defines only integration boundaries.
+
+All types live in the `Athenex.Whimclean.Multitenancy` namespace.
 
 ## Install
 
@@ -11,6 +13,8 @@ dotnet add package Athenex.Whimclean.Multitenancy.Abstractions
 ```
 
 Most applications install an EF or ASP.NET Core multitenancy adapter instead and receive this package transitively.
+
+This package has no Domain, Application, EF Core, ASP.NET Core, Identity, or database-provider dependency.
 
 ## Mark tenant-owned entities
 
@@ -28,12 +32,24 @@ public sealed class Order : IMultiTenant<Guid>
 
 ## Requested tenant versus current tenant
 
-- `IRequestedTenant<TTenantId>` represents an untrusted tenant selected by a header, route, host, or similar request input.
-- `ICurrentTenant<TTenantId>` represents the tenant established only after authorization.
+| Contract | Represents |
+| --- | --- |
+| `IRequestedTenant<TTenantId>` | An untrusted tenant selected by a header, route, host, or similar request input. |
+| `ICurrentTenant<TTenantId>` | The tenant established only after authorization. |
 
-Both expose `TryGetTenantId(out TTenantId tenantId)`, which returns `false` when no tenant is present. Keeping these contracts separate prevents request input from automatically becoming an authorized data boundary.
+Both expose `TryGetTenantId(out TTenantId tenantId)`, which returns `false` when no tenant is present.
 
-`AmbientCurrentTenant<TTenantId>` is an `ICurrentTenant<TTenantId>` backed by an async-local scope for hosts without HTTP tenant resolution, such as background workers or seeders: wrap tenant-scoped work in `using (AmbientCurrentTenant<Guid>.Begin(tenantId))`. Scopes nest, disposing restores the previous tenant, and the caller vouches for the tenant because no access validation happens there.
+Keeping these contracts separate prevents request input from automatically becoming an authorized data boundary.
+
+## Hosts without HTTP tenant resolution
+
+`AmbientCurrentTenant<TTenantId>` is an `ICurrentTenant<TTenantId>` backed by an async-local scope. It is for hosts without HTTP tenant resolution, such as background workers or seeders.
+
+Wrap tenant-scoped work in `using (AmbientCurrentTenant<Guid>.Begin(tenantId))`.
+
+- Scopes nest.
+- Disposing restores the previous tenant.
+- The caller vouches for the tenant, because no access validation happens there.
 
 ## Consumer-owned access validation
 
@@ -57,7 +73,9 @@ public sealed class TenantMembershipAccessValidator(
 }
 ```
 
-Implementations should fail closed and return `false` for unknown users or tenants. The consumer owns:
+Implementations should fail closed and return `false` for unknown users or tenants.
+
+The consumer owns:
 
 - `Tenant` and `TenantMembership` entities
 - tenant creation, suspension, and deletion
@@ -65,8 +83,13 @@ Implementations should fail closed and return `false` for unknown users or tenan
 - subscription or entitlement rules
 - administrative cross-tenant authorization
 
-The package also defines `CurrentTenantRequiredException` (tenant-owned changes are about to be persisted without an established current tenant) and `TenantAccessViolationException` (a save would change a record owned by another tenant) for fail-closed persistence boundaries.
+## Exceptions
 
-This package has no Domain, Application, EF Core, ASP.NET Core, Identity, or database-provider dependency.
+The package also defines two exceptions for fail-closed persistence boundaries:
+
+| Exception | Situation |
+| --- | --- |
+| `CurrentTenantRequiredException` | Tenant-owned changes are about to be persisted without an established current tenant. |
+| `TenantAccessViolationException` | A save would change a record owned by another tenant. |
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

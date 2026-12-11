@@ -1,8 +1,11 @@
 # Athenex.Whimclean.Identity.Keycloak
 
-[ภาษาไทย](README-TH.md)
+[ภาษาไทย](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Identity.Keycloak/README-TH.md)
 
-Keycloak integration for Whimclean APIs: JWT bearer authentication with the claim conventions Keycloak tokens use, and an admin API client for provisioning users with a service account.
+Keycloak integration for Whimclean APIs. It provides:
+
+- JWT bearer authentication with the claim conventions Keycloak tokens use;
+- an admin API client for provisioning users with a service account.
 
 ## Install
 
@@ -20,6 +23,8 @@ builder.Services.AddKeycloakAuthentication(builder.Configuration);
 builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub");
 ```
 
+`AddKeycloakAuthentication(configuration)` binds `KeycloakOptions` from the `Keycloak` section. A different section name can be passed. The other overload takes a `KeycloakOptions` instance.
+
 ```json
 {
   "Keycloak": {
@@ -31,15 +36,38 @@ builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub"
 }
 ```
 
-`AddKeycloakAuthentication(configuration)` binds `KeycloakOptions` from the `Keycloak` section (a different section name can be passed) and throws `InvalidOperationException` when the section is missing or invalid; the other overload takes a `KeycloakOptions` instance. `Authority` must be an absolute URL and `Audience` is required. `MetadataAddress` is optional and defaults to `{Authority}/.well-known/openid-configuration`; `RequireHttpsMetadata` defaults to `true`.
+`AddKeycloakAuthentication(configuration)` throws `InvalidOperationException` when the section is missing or invalid.
 
-The registration turns inbound claim mapping off so `sub` stays `sub`, pins the valid issuer to `Authority` even when discovery runs against an internal `MetadataAddress`, validates the audience, takes the name from `preferred_username` and roles from `roles` (both configurable through `NameClaimType` and `RoleClaimType`), and registers authorization services. When the local user id lives in your own table, use `AddLocalUserResolution<Guid>` from `Athenex.Whimclean.Api.AspNetCore` instead of the claims current user.
+### Authentication options
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `Authority` | none | Public realm URL. Must be an absolute URL. |
+| `Audience` | none | Required. Client id tokens must carry in their audience. |
+| `MetadataAddress` | `{Authority}/.well-known/openid-configuration` | Optional. Discovery document address when the API reaches Keycloak through an internal hostname that differs from `Authority`. Must be an absolute URL when set. |
+| `RequireHttpsMetadata` | `true` | Whether discovery must use HTTPS. |
+| `NameClaimType` | `preferred_username` | Claim used as the principal's name. |
+| `RoleClaimType` | `roles` | Claim used for roles. |
+
+### What the registration does
+
+The registration:
+
+- turns inbound claim mapping off, so `sub` stays `sub`;
+- pins the valid issuer to `Authority`, even when discovery runs against an internal `MetadataAddress`;
+- validates the audience;
+- takes the name from `preferred_username` and roles from `roles`, both configurable through `NameClaimType` and `RoleClaimType`;
+- registers authorization services.
+
+When the local user id lives in your own table, use `AddLocalUserResolution<Guid>` from `Athenex.Whimclean.Api.AspNetCore` instead of the claims current user.
 
 ## Provision users
 
 ```csharp
 builder.Services.AddKeycloakAdministration(builder.Configuration);
 ```
+
+`AddKeycloakAdministration(configuration)` binds `KeycloakAdminOptions` from the `KeycloakAdmin` section. A different section name can be passed. The other overload takes an `Action<KeycloakAdminOptions>`.
 
 ```json
 {
@@ -54,19 +82,58 @@ builder.Services.AddKeycloakAdministration(builder.Configuration);
 }
 ```
 
-`AddKeycloakAdministration(configuration)` binds `KeycloakAdminOptions` from the `KeycloakAdmin` section (a different section name can be passed); the other overload takes an `Action<KeycloakAdminOptions>`. The client needs the `manage-users` and `view-users` service-account roles. Options are validated at startup: `BaseUrl` must be an absolute URL, `Realm`, `ClientId` and `ClientSecret` are required, and when `PasswordSetupRedirectUrl` is set it must be an absolute URL and `PasswordSetupClientId` is required. `IKeycloakUserAdministration` then offers:
+The client needs the `manage-users` and `view-users` service-account roles.
+
+### Administration options
+
+Options are validated at startup:
+
+| Setting | Rule | Meaning |
+| --- | --- | --- |
+| `BaseUrl` | Must be an absolute URL | Keycloak base URL as the API reaches it. |
+| `Realm` | Required | Realm whose users are managed. |
+| `ClientId` | Required | Confidential client with the `manage-users` and `view-users` service-account roles. |
+| `ClientSecret` | Required | Secret of `ClientId`. |
+| `PasswordSetupClientId` | Required when `PasswordSetupRedirectUrl` is set | Public client the password-setup email's link signs in through. |
+| `PasswordSetupRedirectUrl` | When set, must be an absolute URL | Where Keycloak sends the user after they set their password. |
+
+### User operations
+
+`IKeycloakUserAdministration` offers:
 
 | Method | What it does |
 | --- | --- |
-| `FindUserByEmailAsync` | exact email match, `Result<KeycloakUserLookup>` with `KeycloakUserLookup.NotFound` when none |
-| `CreateUserAsync` | enabled user named by email with the `VERIFY_EMAIL` and `UPDATE_PASSWORD` required actions; returns the `KeycloakUser`, or `UserAlreadyExists` on a conflict |
-| `RequiresPasswordSetupAsync` | whether `UPDATE_PASSWORD` is still pending |
-| `SendPasswordSetupEmailAsync` | the actions email, redirecting to `PasswordSetupRedirectUrl` plus an optional path when that URL is configured |
-| `UpdateUserNameAsync`, `SetUserEnabledAsync` | read-modify-write of the user representation |
-| `DeleteUserAsync` | succeeds when the user is already gone |
+| `FindUserByEmailAsync` | Exact email match. Returns `Result<KeycloakUserLookup>`, with `KeycloakUserLookup.NotFound` when none. |
+| `CreateUserAsync` | Creates an enabled user named by email, with the `VERIFY_EMAIL` and `UPDATE_PASSWORD` required actions. Returns the `KeycloakUser`, or `UserAlreadyExists` on a conflict. |
+| `RequiresPasswordSetupAsync` | Whether `UPDATE_PASSWORD` is still pending. |
+| `SendPasswordSetupEmailAsync` | Sends the actions email, redirecting to `PasswordSetupRedirectUrl` plus an optional path when that URL is configured. |
+| `UpdateUserNameAsync`, `SetUserEnabledAsync` | Read-modify-write of the user representation. |
+| `DeleteUserAsync` | Succeeds when the user is already gone. |
 
-`KeycloakUser` carries `Subject` (the `sub` of the user's tokens), `Email`, `FirstName` and `LastName`; a user Keycloak has no names for is given the user name as `FirstName`.
+`KeycloakUser` carries:
 
-Every call returns a `Result` with one of the `KeycloakErrors` instead of throwing: `Unavailable` (the API failed or could not be reached), `UserAlreadyExists`, `UserNotFound` (the user no longer exists) and `PasswordSetupEmailNotSent`. Keycloak's response bodies are logged, never returned to callers. The service-account token is obtained with the client credentials grant, cached by the singleton `KeycloakAdminTokenProvider` and refreshed thirty seconds before expiry.
+| Member | Value |
+| --- | --- |
+| `Subject` | The `sub` of the user's tokens. |
+| `Email` | Email address. |
+| `FirstName` | First name. A user with only a last name gets it as `FirstName`. A user Keycloak has no names for is given the user name as `FirstName`, or the email when the user name is blank. |
+| `LastName` | Last name, if any. |
+
+### Errors
+
+Every call returns a `Result` with one of the `KeycloakErrors` instead of throwing:
+
+| Error | Meaning |
+| --- | --- |
+| `Unavailable` | The API failed or could not be reached. |
+| `UserAlreadyExists` | A user with the email already exists. |
+| `UserNotFound` | The user no longer exists. |
+| `PasswordSetupEmailNotSent` | The password setup email could not be sent. |
+
+### Behavior
+
+- Keycloak's response bodies are logged, never returned to callers.
+- The service-account token is obtained with the client credentials grant.
+- The singleton `KeycloakAdminTokenProvider` caches the token and refreshes it thirty seconds before expiry.
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

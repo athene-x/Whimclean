@@ -1,6 +1,6 @@
 # Athenex.Whimclean.Infrastructure.EntityFrameworkCore
 
-[ภาษาไทย](README-TH.md)
+[ภาษาไทย](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Infrastructure.EntityFrameworkCore/README-TH.md)
 
 Provider-neutral EF Core persistence for audit stamping, soft deletion, concurrency translation, domain-event dispatch, and unit-of-work registration. Audit and soft-delete properties are shadow properties, so the domain model declares none of them.
 
@@ -11,7 +11,9 @@ dotnet add package Athenex.Whimclean.Infrastructure.EntityFrameworkCore
 dotnet add package Microsoft.EntityFrameworkCore.SqlServer # example provider
 ```
 
-The package references `Microsoft.EntityFrameworkCore` and `Microsoft.EntityFrameworkCore.Relational`; add a provider yourself. Use the PostgreSQL adapter instead of referencing Npgsql directly when PostgreSQL is the target database.
+- The package references `Microsoft.EntityFrameworkCore` and `Microsoft.EntityFrameworkCore.Relational`. Add a provider yourself.
+- When PostgreSQL is the target database, use the PostgreSQL adapter instead of referencing Npgsql directly.
+- This base package contains no PostgreSQL, Identity, FastEndpoints, or multitenancy dependency.
 
 ## Create the business context
 
@@ -51,7 +53,18 @@ public sealed class ApplicationDbContext(
 }
 ```
 
-`TUserId` is the trusted current-user identifier. `TActor` is the value stored in the actor columns and may be nullable. `OnModelCreating` is sealed: it runs `ConfigureModel` first, then adds the audit-stamp and soft-delete properties with the soft-delete query filters, then `ConfigureAdditionalInfrastructureModel` (the hook the multitenancy context uses). Override `ValidateApplicationWrites` to inspect tracked changes before audit stamping and throw to abort the commit.
+The type parameters:
+
+- `TUserId` is the trusted current-user identifier.
+- `TActor` is the value stored in the actor columns. It may be nullable.
+
+`OnModelCreating` is sealed. It runs in this order:
+
+1. `ConfigureModel` runs first.
+2. The context then adds the audit-stamp and soft-delete properties with the soft-delete query filters.
+3. `ConfigureAdditionalInfrastructureModel` runs last. It is the hook the multitenancy context uses.
+
+Override `ValidateApplicationWrites` to inspect tracked changes before audit stamping. Throw to abort the commit.
 
 ## Register with any EF Core provider
 
@@ -67,20 +80,39 @@ services.AddEntityFrameworkCoreUnitOfWork<ApplicationDbContext>((_, options) =>
     options.UseSqlServer(connectionString));
 ```
 
-`AddEntityFrameworkCoreUnitOfWork<TContext>` requires `IUnitOfWork` and registers the scoped context as that interface. Use `AddEntityFrameworkCoreContext<TContext>` for framework-owned contexts that should not become the application unit of work; it registers only the DbContext. In ASP.NET Core applications, `Athenex.Whimclean.Api.AspNetCore` supplies a claims-based `ICurrentUser<TUserId>` via `AddClaimsCurrentUser<TUserId>`.
+Pick the registration method by the role of the context:
+
+| Method | Use |
+| --- | --- |
+| `AddEntityFrameworkCoreUnitOfWork<TContext>` | Requires `IUnitOfWork` and registers the scoped context as that interface. |
+| `AddEntityFrameworkCoreContext<TContext>` | For framework-owned contexts that should not become the application unit of work. It registers only the DbContext. |
+
+In ASP.NET Core applications, `Athenex.Whimclean.Api.AspNetCore` supplies a claims-based `ICurrentUser<TUserId>` via `AddClaimsCurrentUser<TUserId>`.
 
 ## Audit stamps and soft deletion
 
-Both are opt-in per entity type, configured in `ConfigureModel` with the extensions in `Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Persistence`:
+Both are opt-in per entity type. Configure them in `ConfigureModel` with the `EntityTypeBuilder` extensions in `Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Persistence`:
 
 | Call | Shadow properties added | Behavior |
 | --- | --- | --- |
-| `builder.HasAuditStamps()` | `CreatedAt` (`DateTimeOffset`), `CreatedBy` (`TActor`), `UpdatedAt` (`DateTimeOffset?`), `UpdatedBy` (nullable `TActor`) | Stamped on insert and update from `TimeProvider` and `IAuditActorResolver`. |
-| `builder.HasSoftDelete()` | `IsDeleted` (`bool`), `DeletedAt` (`DateTimeOffset?`), `DeletedBy` (nullable `TActor`) | `Remove` becomes a soft delete; the named `SoftDeleteFilter` hides deleted rows. |
+| `builder.HasAuditStamps()` | `CreatedAt` (`DateTimeOffset`), `CreatedBy` (`TActor`), `UpdatedAt` (`DateTimeOffset?`), `UpdatedBy` (nullable `TActor`) | Stamps `CreatedAt`/`CreatedBy` on insert and `UpdatedAt`/`UpdatedBy` on update, from `TimeProvider` and `IAuditActorResolver`. |
+| `builder.HasSoftDelete()` | `IsDeleted` (`bool`), `DeletedAt` (`DateTimeOffset?`), `DeletedBy` (nullable `TActor`) | `Remove` becomes a soft delete. The query filter named `SoftDeleteFilter` (`QueryFilterNames.SoftDelete`) hides deleted rows. |
 
-The property names are the constants in `AuditStampNames` and `SoftDeleteNames`; the annotations behind the calls are in `PersistenceAnnotations`. `CreatedBy` is required when `TActor` is a non-nullable value type such as `Guid` and nullable otherwise, including for every reference type such as `string`, because nullable reference annotations are not visible at runtime; the update and delete actors are always nullable. Owned types are skipped, and both calls must be made on the root entity type of an inheritance hierarchy, because EF Core allows query filters on root types only. When the entity already declares a CLR property with the same name and type, the context stamps that property instead of adding a shadow one, so an aggregate may expose `CreatedAt` when a business rule needs it.
+The property names are the constants in `AuditStampNames` and `SoftDeleteNames`. The annotations behind the calls are in `PersistenceAnnotations` (`Whimclean:AuditStamps`, `Whimclean:SoftDelete`).
 
-Read a shadow value in a query by name, and configure its column in `ConfigureModel` if the defaults do not fit:
+Nullability of the actor properties:
+
+- `CreatedBy` is required when `TActor` is a non-nullable value type such as `Guid`.
+- `CreatedBy` is nullable otherwise. This includes every reference type such as `string`, because nullable reference annotations are not visible at runtime.
+- The update and delete actors are always nullable.
+
+Where the calls apply:
+
+- Owned types are skipped.
+- Both calls must be made on the root entity type of an inheritance hierarchy, because EF Core allows query filters on root types only.
+- When the entity already declares a CLR property with the same name and type, the context stamps that property instead of adding a shadow one. An aggregate may therefore expose `CreatedAt` when a business rule needs it.
+
+Read a shadow value in a query by name with `EF.Property`. Configure its column in `ConfigureModel` if the defaults do not fit; the context reuses a property that already exists instead of adding one:
 
 ```csharp
 using Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Persistence;
@@ -109,18 +141,45 @@ await dbContext.CommitAsync();
 var hidden = dbContext.IsSoftDeleted(order);
 ```
 
-A soft delete on a type that also has audit stamps updates `UpdatedAt`/`UpdatedBy` as well. Because the row stays in the table, database cascades never fire: dependents that are tracked in the same context are soft-deleted (or deleted, for types without `HasSoftDelete()`) along with their principal, while dependents that were not loaded stay untouched and visible. Load the children you expect to disappear before calling `Remove`. Owned types (`OwnsOne`, `OwnsMany`, with or without `ToJson`) are part of their owner and are kept with the soft-deleted row. `Restore` throws `InvalidOperationException` for entity types without `HasSoftDelete()`. To import rows that are already deleted, add them and set `dbContext.Entry(row).Property(SoftDeleteNames.IsDeleted).CurrentValue = true` before saving; the stamps are then written by that save.
+The context members for soft deletion:
+
+| Member | Effect |
+| --- | --- |
+| `Remove` | Keeps the row. Sets `IsDeleted` and stamps `DeletedAt`/`DeletedBy`. |
+| `Restore` | Clears `IsDeleted`. The save clears `DeletedAt`/`DeletedBy`. Throws `InvalidOperationException` for entity types without `HasSoftDelete()`. |
+| `HardDelete` | Deletes the row for real. Reserve it for authorized purges. |
+| `IsSoftDeleted(entity)` | Whether a tracked soft-deletable entity is currently marked as deleted. |
+
+A soft delete on a type that also has audit stamps updates `UpdatedAt`/`UpdatedBy` as well.
+
+Because the row stays in the table, database cascades never fire:
+
+- Dependents that are tracked in the same context are soft-deleted along with their principal, or deleted for types without `HasSoftDelete()`.
+- Dependents that were not loaded stay untouched and visible.
+- Load the children you expect to disappear before calling `Remove`.
+- Owned types (`OwnsOne`, `OwnsMany`, with or without `ToJson`) are part of their owner and are kept with the soft-deleted row.
+
+To import rows that are already deleted, add them with `Add` and set `dbContext.Entry(row).Property(SoftDeleteNames.IsDeleted).CurrentValue = true` before saving. When the row has no `DeletedAt`, that save writes `DeletedAt`/`DeletedBy`. When the import supplies `DeletedAt`, the save keeps the supplied delete stamps, so an import preserves history.
 
 ## Persistence behavior
 
-- Every added, modified, or deleted record requires a current user; otherwise the save throws `CurrentUserRequiredException`. Background work should supply an explicit system user, for example `StaticCurrentUser<TUserId>` from `Athenex.Whimclean.Application.Context`.
-- Audit stamps and soft-delete marks are written to the properties described above from `TimeProvider` and `IAuditActorResolver`.
-- `Remove` of an entity type configured with `HasSoftDelete()` is converted into a soft delete at save time; only the soft-delete flag and the stamps count as modified. `HardDelete` bypasses the conversion.
+**Current user**
+
+- Every added, modified, or deleted record requires a current user. Otherwise the save throws `CurrentUserRequiredException`.
+- Background work should supply an explicit system user, for example `StaticCurrentUser<TUserId>` from `Athenex.Whimclean.Application.Context`.
+
+**Saving**
+
+- Audit stamps and soft-delete marks are written to the properties described above from `TimeProvider` and `IAuditActorResolver`. `DeletedAt`/`DeletedBy` are written when the `IsDeleted` flag changes during a modification, and cleared on restore.
+- `Remove` of an entity type configured with `HasSoftDelete()` is converted into a soft delete at save time. Only the soft-delete flag and the stamps count as modified. `HardDelete` bypasses the conversion.
 - `DbUpdateConcurrencyException` becomes `PersistenceConcurrencyException`.
-- Aggregate domain events are snapshotted before the save, cleared from the aggregates once the save succeeds, and then dispatched with `CancellationToken.None`. A failing handler throws `DomainEventDispatchException` with the undelivered events in `UndeliveredEvents`; do not retry the save.
 - Synchronous `SaveChanges` is intentionally unsupported. Use `SaveChangesAsync` or `IUnitOfWork.CommitAsync`.
 
-For an outbox or atomic message-delivery guarantee, implement that application-specific pattern in the consuming context; direct post-save event dispatch is in-process only.
+**Domain events**
+
+- Aggregate domain events are snapshotted before the save, cleared from the aggregates once the save succeeds, and then dispatched with `CancellationToken.None`.
+- A failing handler throws `DomainEventDispatchException` with the undelivered events in `UndeliveredEvents`. Do not retry the save.
+- Direct post-save event dispatch is in-process only. For an outbox or atomic message-delivery guarantee, implement that application-specific pattern in the consuming context.
 
 ## Administrative queries
 
@@ -132,8 +191,6 @@ var includingDeleted = dbContext.Orders
 ```
 
 `IncludeSoftDeleted()` from `Athenex.Whimclean.Infrastructure.EntityFrameworkCore` does the same by name. Prefer either over bare `IgnoreQueryFilters()`, which would also drop tenant isolation.
-
-This base package contains no PostgreSQL, Identity, FastEndpoints, or multitenancy dependency.
 
 ## List queries
 
@@ -180,15 +237,27 @@ public async ValueTask<OffsetPagedResult<TenantResponse>> ListAsync(ListQueryOpt
 }
 ```
 
-- `SortFields<T>` maps the sort names an endpoint accepts to key selectors and applies the terms in sequence, skipping unknown names; the `Order` overload with a default key and tie-breaker never returns null and keeps pages stable.
-- `SearchLike` matches any of the given string members with `EF.Functions.Like`, escaping `%`, `_` and `\` in the term through `LikePattern`. The pattern is sent as a query parameter, so the compiled query is reused across search terms. Case sensitivity follows the column collation; the PostgreSQL package adds a case-insensitive `SearchILike`.
-- `Search` takes your own predicate builder, which receives the escaped contains pattern, when a search needs more than LIKE. `SearchPredicate.AnyMatch` composes a multi-field predicate over any matching function.
-- `Page` applies `Offset` and `Size` to an ordered query; `ToPage` wraps the materialized items with the page number, size and total.
-- `EnumFilter` from the Application package parses filter values into enum members, skipping unknown names the validator has already rejected.
+| Helper | What it does |
+| --- | --- |
+| `SortFields<T>` | Maps the sort names an endpoint accepts to key selectors. Applies the terms in sequence and skips unknown names. |
+| `Order` | The overload with a default key and tie-breaker never returns null and keeps pages stable. |
+| `SearchLike` | Matches any of the given string members with `EF.Functions.Like`. Escapes `%`, `_` and `\` in the term through `LikePattern`. |
+| `Search` | Takes your own predicate builder, which receives the escaped contains pattern. Use it when a search needs more than LIKE. |
+| `SearchPredicate.AnyMatch` | Composes a multi-field predicate over any matching function. |
+| `Page` | Applies `Offset` and `Size` to an ordered query. |
+| `ToPage` | Wraps the materialized items with the page number, size and total. |
+| `EnumFilter` | Comes from the Application package. Parses filter values into enum members, skipping unknown names the validator has already rejected. |
+
+Two more points about `SearchLike`:
+
+- The pattern is sent as a query parameter, so the compiled query is reused across search terms.
+- Case sensitivity follows the column collation. The PostgreSQL package adds a case-insensitive `SearchILike`.
 
 ### Filters with `or`
 
-The loop over `options.Filters` narrows the query once per comparison, which can only express `and`. When the endpoint allows `or` in its `filter` expression, `options.Filters` throws for such a request, so apply `options.Filter` with `ApplyFilter` instead and return the predicate of one comparison at a time:
+The loop over `options.Filters` narrows the query once per comparison, which can only express `and`.
+
+When the endpoint allows `or` in its `filter` expression, `options.Filters` throws for such a request. Apply `options.Filter` with `ApplyFilter` instead, and return the predicate of one comparison at a time:
 
 ```csharp
 query = query.ApplyFilter(options.Filter, term => (term.Field, term.Operator) switch
@@ -201,9 +270,10 @@ query = query.ApplyFilter(options.Filter, term => (term.Field, term.Operator) sw
 });
 ```
 
-- `ApplyFilter` joins the predicates with `&&` and `||` as the expression's groups say and adds one `Where`; a `null` filter leaves the query untouched.
+- `ApplyFilter` joins the predicates with `&&` and `||` as the expression's groups say and adds one `Where`. A `null` filter leaves the query untouched.
 - It also handles requests that use `filters` or an `and`-only expression, so it replaces the loop instead of sitting beside it.
-- When the function returns `null` for a comparison, `ApplyFilter` throws `NotSupportedException`: dropping one side of an `or` would return rows the client did not ask for. Keep the validator's allow-list in step with the fields and operators the function knows.
+- When the function returns `null` for a comparison, `ApplyFilter` throws `NotSupportedException`. Dropping one side of an `or` would return rows the client did not ask for.
+- Keep the validator's allow-list in step with the fields and operators the function knows.
 - `FilterPredicate.Build` returns the composed `Expression<Func<T, bool>>` when you need the predicate itself. The predicates are inlined over one parameter, so the result translates like a hand-written lambda.
 
 ## Apply migrations from the application image
@@ -220,6 +290,10 @@ if (DatabaseMigration.IsRequested(args))
 }
 ```
 
-A deployment then runs the same container once with `--migrate` (`DatabaseMigration.CommandLineSwitch`, matched case-insensitively) before starting it, instead of shipping the EF tooling to the server. Pending migrations are logged by name, and `MigrateDatabaseAsync` returns how many were applied.
+A deployment then runs the same container once with `--migrate` before starting it, instead of shipping the EF tooling to the server.
+
+- The switch is `DatabaseMigration.CommandLineSwitch`, matched case-insensitively.
+- Pending migrations are logged by name when the application has logging registered.
+- `MigrateDatabaseAsync` returns how many were applied.
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

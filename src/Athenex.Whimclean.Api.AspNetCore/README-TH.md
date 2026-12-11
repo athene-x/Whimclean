@@ -60,8 +60,8 @@ app.Run();
 ด้วยการตั้งค่านี้:
 
 - endpoint ทุกตัวที่ map บน `api` อยู่ภายใต้ `/api/v1`
-- อาร์กิวเมนต์ของ handler ที่ชนิดมี validator ลงทะเบียนไว้จะถูกตรวจสอบก่อน handler ทำงาน
-- ความล้มเหลวทุกแบบ ตั้งแต่ exception ที่ถูก throw ไปจนถึง 404 ที่ไม่มี body ตอบด้วย error body ร่วมตามที่อธิบายใน [error response](#error-response)
+- ระบบตรวจอาร์กิวเมนต์ของ handler ที่ชนิดมี validator ลงทะเบียนไว้ ก่อน handler ทำงาน
+- ความล้มเหลวทุกแบบ ตั้งแต่ exception ที่ throw ออกมาไปจนถึง 404 ที่ไม่มี body ตอบด้วย error body ร่วมตามที่อธิบายใน [error response](#error-response)
 - เอกสาร OpenAPI ให้บริการที่ `/openapi/v1.json`
 
 ## อ้างอิงการลงทะเบียน
@@ -69,7 +69,7 @@ app.Run();
 | เมธอด | ใช้กับ | หน้าที่ |
 | --- | --- | --- |
 | `AddMinimalApi(configureOpenApi)` | `IServiceCollection` | ลงทะเบียน `AddApiErrorHandling` และเอกสาร OpenAPI delegate (ถ้ามี) ใช้ปรับแต่ง `OpenApiOptions` |
-| `AddApiValidatorsFromAssembly(assembly, lifetime)` | `IServiceCollection` | ลงทะเบียน `IValidator<T>` ที่เป็น concrete ทุกตัวใน assembly ภายใต้ interface ของมัน ค่าเริ่มต้นเป็น scoped และใช้ `TryAdd` ดังนั้นการลงทะเบียนที่ระบุเองจะชนะ validator ที่เป็น abstract หรือ open generic จะถูกข้าม |
+| `AddApiValidatorsFromAssembly(assembly, lifetime)` | `IServiceCollection` | ลงทะเบียน `IValidator<T>` ที่เป็น concrete ทุกตัวใน assembly ภายใต้ interface ของมัน ค่าเริ่มต้นเป็น scoped และใช้ `TryAdd` ดังนั้นการลงทะเบียนที่ระบุเองจะชนะ ระบบข้าม validator ที่เป็น abstract และ open generic |
 | `AddApiValidatorsFromAssemblyContaining<T>(lifetime)` | `IServiceCollection` | เหมือนข้างต้น สำหรับ assembly ที่มี `T` |
 | `AddApiErrorHandling()` | `IServiceCollection` | เฉพาะการจัดการ error: สายของ `IApiExceptionMapper`, `ApiExceptionHandler` และการรองรับ ProblemDetails |
 | `UseMinimalApi(openApiRoutePattern)` | `WebApplication` | `UseApiErrorHandling` บวก endpoint ของ OpenAPI ส่ง `null` เพื่อไม่ map เอกสาร |
@@ -79,7 +79,7 @@ app.Run();
 
 ## OpenAPI
 
-`AddMinimalApi` ลงทะเบียนเอกสาร; `UseMinimalApi` map เอกสารไว้ที่ `/openapi/{documentName}.json`
+`AddMinimalApi` ลงทะเบียนเอกสาร ส่วน `UseMinimalApi` map เอกสารไว้ที่ `/openapi/{documentName}.json`
 
 ปรับแต่งเอกสารผ่าน `OpenApiOptions`:
 
@@ -108,12 +108,12 @@ if (app.Environment.IsDevelopment())
 ### หลักการทำงาน
 
 1. `MapApiGroup` (หรือ `WithRequestValidation`) ผูก endpoint filter factory เข้ากับ group หรือ endpoint
-2. ตอนเริ่มระบบ factory ตรวจ handler แต่ละตัวครั้งเดียว และจดจำพารามิเตอร์ที่ชนิดมี `IValidator<T>` ลงทะเบียนไว้ endpoint ที่ไม่มีพารามิเตอร์เช่นนั้นทำงานตามปกติโดยไม่มีค่าใช้จ่ายเพิ่ม
-3. ในแต่ละ request อาร์กิวเมนต์ที่จดจำไว้ถูกตรวจสอบตามลำดับพารามิเตอร์ ความล้มเหลวแรกจะหยุด handler และตอบ 400 `Validation.Failed`
+2. ตอนเริ่มระบบ factory ตรวจ handler แต่ละตัวครั้งเดียว และจดจำพารามิเตอร์ที่ชนิดมี `IValidator<T>` ลงทะเบียนไว้ endpoint ที่ไม่มีพารามิเตอร์เช่นนั้นทำงานเหมือนเดิม โดยไม่มีค่าใช้จ่ายเพิ่ม
+3. ในแต่ละ request ระบบตรวจอาร์กิวเมนต์ที่จดจำไว้ตามลำดับพารามิเตอร์ ความล้มเหลวแรกจะหยุด handler และตอบ 400 `Validation.Failed`
 
 ### การเขียน validator
 
-validator คือ `AbstractValidator<T>` ธรรมดาของ FluentValidation; `AddApiValidatorsFromAssembly` ลงทะเบียนให้ dependency รับผ่าน constructor
+validator คือ `AbstractValidator<T>` ธรรมดาของ FluentValidation โดย `AddApiValidatorsFromAssembly` เป็นตัวลงทะเบียนให้ ส่วน dependency รับผ่าน constructor
 
 ```csharp
 using FluentValidation;
@@ -176,7 +176,19 @@ if (!result.IsValid)
 | `page` | หมายเลขหน้าเริ่มที่ 1 | `1` |
 | `size` | จำนวนรายการต่อหน้า | `10` |
 
-`ListQueryParser` ใน `Athenex.Whimclean.Api.AspNetCore.Queries` แปลงค่าเหล่านี้เป็น `ListQueryOptions` ของ `Athenex.Whimclean.Application` (`Parse`, `ParseSort`, `ParseFilters` throw `FormatException` เมื่อ input ผิด ส่วน `TryParseSort` และ `TryParseFilter` คืนข้อความข้อผิดพลาดที่ validator ใช้) ไวยากรณ์ของ `sort` และ `filters` อธิบายไว้ในหัวข้อ "ไวยากรณ์ของ list query" ของ README แพ็กเกจ Application ส่วน expression ของ `filter` อธิบายไว้ในหัวข้อ [filter expression](#filter-expression)
+ไวยากรณ์ของ `sort` และ `filters`:
+
+- `sort` คือรายการชื่อฟิลด์คั่นด้วยจุลภาค นำหน้าชื่อด้วย `-` เพื่อเรียงจากมากไปน้อย
+- `filters` แต่ละรายการอยู่ในรูป `field:operator:value`
+- operator ที่ใช้ได้คือ `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `cn` (contains), `sw`, `ew` และ `in` (ค่าหลายค่าคั่นด้วยจุลภาค)
+- รหัส operator ไม่สนตัวพิมพ์ใหญ่เล็ก
+
+expression ของ `filter` อธิบายไว้ในหัวข้อ [filter expression](#filter-expression)
+
+`ListQueryParser` ใน `Athenex.Whimclean.Api.AspNetCore.Queries` แปลงค่าดิบเหล่านี้เป็น `ListQueryOptions`:
+
+- `Parse`, `ParseSort` และ `ParseFilters` throw `FormatException` เมื่อ input ผิด
+- `TryParseFilter` และ `TryParseSort` รายงานข้อผิดพลาดที่อ่านเข้าใจได้โดยไม่ throw และ `ListQueryRequestValidator<TRequest>` ใช้สองเมธอดนี้
 
 ### การนิยาม request และ validator
 
@@ -221,7 +233,9 @@ validator พื้นฐานปฏิเสธ:
 - request ที่ส่งทั้ง `filters` และ `filter`
 - `page` ที่น้อยกว่า 1 และ `size` ที่อยู่นอกช่วง 1 ถึง `ListQueryOptions.MaximumSize`
 - filter มากกว่า `ListQueryOptions.MaximumFilters` รายการ
-- expression ของ `filter` ที่ยาวเกิน `ListQueryParser.MaximumFilterLength` ตัวอักษร มีการเปรียบเทียบมากกว่า `ListQueryOptions.MaximumFilterTerms` ตัว หรือซ้อนกลุ่มลึกกว่า `ListQueryOptions.MaximumFilterDepth` ชั้น
+- expression ของ `filter` ที่ยาวเกิน `ListQueryParser.MaximumFilterLength` ตัวอักษร
+- expression ของ `filter` ที่มีการเปรียบเทียบมากกว่า `ListQueryOptions.MaximumFilterTerms` ตัว
+- expression ของ `filter` ที่ซ้อนกลุ่มลึกกว่า `ListQueryOptions.MaximumFilterDepth` ชั้น
 - `or` ใน expression ของ `filter` ที่ endpoint ยังไม่ได้อนุญาต
 - `searchTerm` ที่ยาวเกิน `ListQueryOptions.MaximumSearchLength`
 
@@ -236,15 +250,21 @@ allow-list เพิ่มกฎเฉพาะของแต่ละ endpoint
 | `AllowOrWithin(params string[] fields)` | expression ของ `filter` ต่อการเปรียบเทียบของฟิลด์เดียวกันด้วย `or` ได้ สำหรับแต่ละฟิลด์ที่ระบุ |
 | `AllowOrAcross(params string[] fields)` | expression ของ `filter` ต่อการเปรียบเทียบของฟิลด์ในชุดนี้ด้วย `or` ได้ ทั้งข้ามฟิลด์และภายในฟิลด์เดียวกัน ต้องระบุอย่างน้อยสองฟิลด์ |
 
-เมื่ออนุญาตฟิลด์ filter ใดแล้ว filter ที่ระบุฟิลด์อื่นจะถูกปฏิเสธ หากไม่มี allow-list ทุกฟิลด์จะผ่าน และ query จะละเลยสิ่งที่ไม่รู้จัก ข้อความปฏิเสธระบุชื่อฟิลด์ operator หรือค่าที่ผิด เช่น `Sort field 'email' is not supported.`
+พฤติกรรมของ allow-list:
+
+- เมื่ออนุญาตฟิลด์ filter ใดแล้ว ระบบปฏิเสธ filter ที่ระบุฟิลด์อื่น
+- ถ้าไม่มี allow-list ทุกฟิลด์จะผ่าน และ query จะละเลยสิ่งที่ไม่รู้จัก
+- ข้อความปฏิเสธระบุชื่อฟิลด์ operator หรือค่าที่ผิด เช่น `Sort field 'email' is not supported.`
 
 ### filter expression
 
-ค่า `filters` ที่ส่งซ้ำถูกเชื่อมด้วย `and` เสมอ เมื่อ endpoint ต้องการ `or` ให้ client ส่ง `filter` หนึ่งค่าเป็น expression แทน ตามไวยากรณ์ส่วนหนึ่งของ OData `$filter` request หนึ่งตัวใช้ได้รูปแบบเดียว
+ค่า `filters` ที่ส่งซ้ำเชื่อมกันด้วย `and` เสมอ เมื่อ endpoint ต้องการ `or` ให้ client ส่ง `filter` หนึ่งค่าเป็น expression แทน ตามไวยากรณ์ส่วนหนึ่งของ OData `$filter` request หนึ่งตัวใช้ได้รูปแบบเดียว
 
 ```
 ?filter=(status eq 'Active' or status eq 'Suspended') and age ge 18
 ```
+
+#### ไวยากรณ์
 
 | ส่วน | ที่รับ |
 | --- | --- |
@@ -255,9 +275,13 @@ allow-list เพิ่มกฎเฉพาะของแต่ละ endpoint
 | ค่าที่ไม่ต้องมี quote | ตัวเลข, `true`, `false`, GUID, วันที่ (`2026-01-31`) และวันเวลา (`2026-01-31T08:00:00Z`) |
 | ไม่รับ | `in`, `not`, `null`, การคำนวณ และฟังก์ชันอื่นทั้งหมด |
 
-keyword ไม่สนตัวพิมพ์เล็กใหญ่ เครื่องหมาย `+` ใน offset ของวันเวลาต้องส่งเป็น `%2B` expression หนึ่งตัวยาวได้ไม่เกิน 1,000 ตัวอักษร มีการเปรียบเทียบได้ไม่เกิน 20 ตัว และซ้อนกลุ่มได้ไม่เกิน 3 ชั้น โดย `(a or b) and c` นับเป็นสองชั้น
+- keyword ไม่สนตัวพิมพ์เล็กใหญ่
+- เครื่องหมาย `+` ใน offset ของวันเวลาต้องส่งเป็น `%2B`
+- expression หนึ่งตัวยาวได้ไม่เกิน 1,000 ตัวอักษร มีการเปรียบเทียบได้ไม่เกิน 20 ตัว และซ้อนกลุ่มได้ไม่เกิน 3 ชั้น โดย `(a or b) and c` นับเป็นสองชั้น
 
-allow-list ของฟิลด์ใช้กับการเปรียบเทียบทุกตัวใน expression ด้วย operator และการตรวจค่าแบบเดียวกับ `filters` ส่วน `or` ทุกตัวจะถูกปฏิเสธจนกว่า validator จะอนุญาต:
+#### การอนุญาต `or`
+
+allow-list ของฟิลด์ใช้กับการเปรียบเทียบทุกตัวใน expression ด้วย operator และการตรวจค่าแบบเดียวกับ `filters` ระบบปฏิเสธ `or` ทุกตัวจนกว่า validator จะอนุญาต:
 
 ```csharp
 public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembersRequest>
@@ -274,11 +298,31 @@ public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembers
 }
 ```
 
-ด้วย validator นี้ `status eq 'Active' or status eq 'Suspended'` และ `assignee eq <id> or leader eq <id>` จะผ่าน ส่วน `status eq 'Active' or assignee eq <id>` ถูกปฏิเสธด้วยข้อความ `Filter cannot join 'assignee', 'status' with 'or'.`
+ด้วย validator นี้:
 
-`ToListQueryOptions()` ใส่ expression ไว้ใน `ListQueryOptions.Filter` เป็นต้นไม้ของ `FilterTerm` และ `FilterGroup` ตราบที่ expression ใช้แค่ `and` ค่า `ListQueryOptions.Filters` ยังคืนรายการการเปรียบเทียบ query ที่เขียนไว้สำหรับ `filters` จึงรองรับได้โดยไม่ต้องแก้ เมื่อ expression มี `or` ค่า `Filters` จะ throw `InvalidOperationException` และ query ต้องใช้ `Filter` แทน ซึ่ง `ApplyFilter` ใน `Athenex.Whimclean.Infrastructure.EntityFrameworkCore` ทำส่วนนี้ให้ ให้อนุญาต `or` ใน validator เฉพาะ endpoint ที่ query อ่าน `Filter`
+- `status eq 'Active' or status eq 'Suspended'` ผ่าน
+- `assignee eq <id> or leader eq <id>` ผ่าน
+- `status eq 'Active' or assignee eq <id>` ไม่ผ่าน และได้ข้อความ `Filter cannot join 'assignee', 'status' with 'or'.`
 
-ไวยากรณ์อยู่หลัง `IFilterParser` โดยมี `ODataFilterParser.Instance` เป็นค่าเริ่มต้น ถ้าต้องการรับไวยากรณ์อื่นให้ implement interface นี้แล้ว override `GetFilterParser()` ใน request class โดยกฎของ validator, `ListQueryOptions` และ query ไม่ต้องเปลี่ยน นอก request ใช้ `ListQueryParser.Parse(searchTerm, sort, filters, filter, page, size, filterParser)` ซึ่ง parse แบบเดียวกันและ throw `FormatException` ส่วน `TryParseFilterExpression` รายงานข้อผิดพลาดโดยไม่ throw
+#### การอ่าน expression ใน query
+
+`ToListQueryOptions()` ใส่ expression ไว้ใน `ListQueryOptions.Filter` เป็นต้นไม้ของ node `FilterTerm` และ `FilterGroup`
+
+- ตราบที่ expression ใช้แค่ `and` ค่า `ListQueryOptions.Filters` ยังคืนรายการการเปรียบเทียบ query ที่เขียนไว้สำหรับ `filters` จึงรองรับได้โดยไม่ต้องแก้
+- เมื่อ expression มี `or` ค่า `Filters` จะ throw `InvalidOperationException` และ query ต้องใช้ `Filter` แทน โดย `ApplyFilter` ใน `Athenex.Whimclean.Infrastructure.EntityFrameworkCore` ทำส่วนนี้ให้
+
+อนุญาต `or` ใน validator เฉพาะ endpoint ที่ query อ่าน `Filter` เท่านั้น
+
+#### การรับไวยากรณ์อื่น
+
+ไวยากรณ์อยู่หลัง `IFilterParser` โดยมี `ODataFilterParser.Instance` เป็นค่าเริ่มต้น
+
+ถ้าต้องการรับไวยากรณ์อื่น ให้ implement interface นี้แล้ว override `GetFilterParser()` ใน request class ส่วนกฎของ validator, `ListQueryOptions` และ query ไม่ต้องเปลี่ยน
+
+นอก request:
+
+- `ListQueryParser.Parse(searchTerm, sort, filters, filter, page, size, filterParser)` parse แบบเดียวกันและ throw `FormatException`
+- `TryParseFilterExpression` รายงานข้อผิดพลาดโดยไม่ throw
 
 ## error response
 
@@ -303,11 +347,12 @@ public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembers
 | response จบด้วย 404 โดยไม่มี body | 404 | `Resource.NotFound` |
 | exception อื่นใด | 500 | `Server.UnexpectedError` |
 
-รายละเอียดของ exception ที่ไม่คาดคิดถูกบันทึก log และไม่ส่งกลับให้ client request ที่ client ยกเลิกเองจะไม่มี body และถูก log ที่ระดับ debug
+- ระบบบันทึกรายละเอียดของ exception ที่ไม่คาดคิดลง log และไม่ส่งกลับให้ client ไม่ว่ากรณีใด
+- request ที่ client ยกเลิกเองจะไม่มี body และระบบ log ไว้ที่ระดับ debug
 
 ### การเพิ่มการ map exception
 
-implement `IApiExceptionMapper` แล้วลงทะเบียน mapper ถูกตรวจตามลำดับการลงทะเบียนและตัวแรกที่ตรงจะถูกใช้; `DefaultApiExceptionMapper` ในตัวลงทะเบียนด้วย `TryAddEnumerable` ดังนั้น mapper ที่เพิ่มเข้ามาจะไม่แทนที่มัน
+implement `IApiExceptionMapper` แล้วลงทะเบียน:
 
 ```csharp
 using Athenex.Whimclean.Api.AspNetCore.Errors;
@@ -333,7 +378,9 @@ public sealed class OrderApiExceptionMapper : IApiExceptionMapper
 builder.Services.AddSingleton<IApiExceptionMapper, OrderApiExceptionMapper>();
 ```
 
-`Athenex.Whimclean.Api.AspNetCore.Multitenancy` เพิ่มการ map ของ tenant ผ่านจุดขยายเดียวกันนี้
+- ระบบตรวจ mapper ตามลำดับการลงทะเบียน และใช้ตัวแรกที่ตรง
+- `DefaultApiExceptionMapper` ที่มีมาในตัวลงทะเบียนด้วย `TryAddEnumerable` ดังนั้น mapper ที่เพิ่มเข้ามาจะไม่มีวันแทนที่มัน
+- `Athenex.Whimclean.Api.AspNetCore.Multitenancy` เพิ่มการ map ของ tenant ผ่านจุดขยายเดียวกันนี้
 
 ## การ map result เป็น HTTP
 
@@ -349,6 +396,8 @@ api.MapGet("orders/{id:guid}", async (Guid id, IMediator mediator) =>
 });
 ```
 
+status code เป็นไปตาม `ErrorType`:
+
 | `ErrorType` | HTTP |
 | --- | ---: |
 | `Validation` | 400 |
@@ -360,7 +409,9 @@ api.MapGet("orders/{id:guid}", async (Guid id, IMediator mediator) =>
 
 ## ผู้ใช้ปัจจุบัน
 
-Whimclean ไม่เก็บผู้ใช้หรือ credential ให้ยืนยันตัวตนกับ provider ใดก็ได้ที่เติม `HttpContext.User` (Keycloak, Microsoft Entra ID, Auth0, ASP.NET Core Identity) แล้วเลือกวิธีแปลง principal ที่ยืนยันตัวตนแล้วให้เป็น `ICurrentUser<TUserId>` ที่ write boundary ของระบบ audit ใช้
+Whimclean ไม่เก็บผู้ใช้หรือ credential ให้ยืนยันตัวตนกับ provider ใดก็ได้ที่เติม `HttpContext.User` (Keycloak, Microsoft Entra ID, Auth0, ASP.NET Core Identity)
+
+จากนั้นเลือกวิธีแปลง principal ที่ยืนยันตัวตนแล้วให้เป็น `ICurrentUser<TUserId>` ที่ write boundary ของระบบ audit ใช้
 
 ### จาก claim
 
@@ -384,7 +435,8 @@ builder.Services.AddClaimsCurrentUser<Guid>();
 builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub");
 ```
 
-`TUserId` ต้อง implement `IParsable<TUserId>` การลงทะเบียนใช้ `TryAddScoped` ดังนั้น `ICurrentUser<TUserId>` ที่แอปพลิเคชันจัดให้เอง (เช่น system user ของ background job) จะชนะ
+- `TUserId` ต้อง implement `IParsable<TUserId>`
+- การลงทะเบียนใช้ `TryAddScoped` ดังนั้น `ICurrentUser<TUserId>` ที่แอปพลิเคชันจัดให้เอง (เช่น system user ของ background job) จะชนะ
 
 ### จากตารางผู้ใช้ภายใน
 
@@ -411,7 +463,10 @@ app.UseAuthentication();
 app.UseLocalUserResolution<Guid>();
 ```
 
-`AddLocalUserResolution` ลงทะเบียน `RequestCurrentUser<TUserId>` แบบ scoped เป็น `ICurrentUser<TUserId>` (ผ่าน `TryAddScoped`) และเป็น `ICurrentUserInitializer<TUserId>` ดังนั้น bootstrap ตอนเริ่มระบบสามารถระบุผู้เขียนได้หลังจาก resolve ผู้ใช้ของตนเอง middleware อ่าน subject จาก claim ที่ระบุโดย `ClaimsCurrentUserOptions.ClaimType` แล้วเรียก lookup identifier ที่เป็นค่า default (ว่าง) หมายถึงไม่มีผู้ใช้ภายใน: ผู้ใช้ปัจจุบันจะยังไม่ถูกตั้งค่า และ write boundary จะปฏิเสธการเขียน วาง middleware หลังการยืนยันตัวตนและก่อนสิ่งใดก็ตามที่อ่านผู้ใช้ปัจจุบัน เช่น การ resolve tenant และการอนุญาต
+- `AddLocalUserResolution` ลงทะเบียน `RequestCurrentUser<TUserId>` แบบ scoped เป็น `ICurrentUser<TUserId>` (ผ่าน `TryAddScoped`) และเป็น `ICurrentUserInitializer<TUserId>` ด้วยเหตุนี้ bootstrap ตอนเริ่มระบบจึงระบุได้ว่าใครเป็นผู้เขียน หลังจาก resolve ผู้ใช้ของตนเอง
+- middleware อ่าน subject จาก claim ที่ `ClaimsCurrentUserOptions.ClaimType` ระบุ แล้วเรียก lookup
+- identifier ที่เป็นค่า default (ว่าง) หมายถึงไม่มีผู้ใช้ภายใน ผู้ใช้ปัจจุบันจะยังไม่มีค่า และ write boundary จะปฏิเสธการเขียน
+- วาง middleware หลังการยืนยันตัวตน และก่อนสิ่งใดก็ตามที่อ่านผู้ใช้ปัจจุบัน เช่น การ resolve tenant และ authorization
 
 ## งานปฏิบัติการ
 
@@ -421,7 +476,9 @@ using Athenex.Whimclean.Api.AspNetCore.Operations;
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApplicationDbContext>(tags: [HealthCheckTags.Ready]);
 builder.Services.AddRequestRateLimiting(builder.Configuration);
+builder.Services.AddTrustedProxies(builder.Configuration);
 
+app.UseForwardedHeaders();   // ตัวแรก ก่อนทุกอย่างที่อ่าน address ของ client
 app.UseAuthentication();
 app.UseRateLimiter();
 app.MapHealthEndpoints();
@@ -436,22 +493,63 @@ app.MapHealthEndpoints();
 | `/health/live` | ตอบทันทีที่ process ให้บริการ request ได้ ไม่รัน check ใด |
 | `/health/ready` | รัน health check ที่ติด tag `HealthCheckTags.Ready` |
 
-path ทั้งสองเปลี่ยนได้ผ่านพารามิเตอร์ `livePath` และ `readyPath` `AddDbContextCheck` มาจาก `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore`
+- path ทั้งสองเปลี่ยนได้ผ่านพารามิเตอร์ `livePath` และ `readyPath`
+- `AddDbContextCheck` มาจาก `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore`
 
 ### rate limit
 
-`AddRequestRateLimiting` เพิ่ม rate limit แบบ fixed window ระดับ global ต่อผู้เรียก โดยใช้ key จาก claim `sub` (`user:{sub}`) หรือสำหรับ request แบบ anonymous ใช้ remote address (`ip:{address}`) การปฏิเสธตอบ 429
+`AddRequestRateLimiting` เพิ่ม rate limit แบบ fixed window ระดับ global ต่อผู้เรียก:
 
-| การตั้งค่า (section `RateLimiting`) | ค่าเริ่มต้น |
-| --- | ---: |
-| `PermitLimit` | 300 |
-| `WindowSeconds` | 60 |
+- ผู้เรียกใช้ key จาก subject (`user:{subject}`) คือ claim `sub` หรือ `ClaimTypes.NameIdentifier` เมื่อ principal ไม่มี `sub` เพราะ JWT bearer authentication เปลี่ยนชื่อ `sub` เป็น claim นั้น เว้นแต่ปิด inbound claim mapping
+- request ที่ไม่มี subject เช่น request แบบ anonymous ใช้ key จาก remote address (`ip:{address}`)
+- เมื่อปฏิเสธ ระบบตอบ 429
 
-options ถูกตรวจด้วย `RequestRateLimitOptions.Validate()` ตอนลงทะเบียน: permit limit หรือ window ที่ไม่เป็นค่าบวกจะ throw `InvalidOperationException` ที่ระบุชื่อ setting มี overload ที่รับ instance ของ `RequestRateLimitOptions` แทน configuration
+| การตั้งค่า (section `RateLimiting`) | ค่าเริ่มต้น | ความหมาย |
+| --- | ---: | --- |
+| `PermitLimit` | 300 | จำนวน request ที่ผู้เรียกหนึ่งรายส่งได้ต่อ window |
+| `WindowSeconds` | 60 | ความยาวของ window เป็นวินาที |
+
+ตอนลงทะเบียน ระบบตรวจ options ด้วย `RequestRateLimitOptions.Validate()` ถ้า permit limit หรือ window ไม่เป็นค่าบวก จะ throw `InvalidOperationException` พร้อมข้อความที่ระบุชื่อ setting ทั้งสอง
+
+มี overload ที่รับ instance ของ `RequestRateLimitOptions` แทน configuration
+
+เมื่ออยู่หลัง reverse proxy remote address คือ address ของ proxy ผู้เรียกแบบ anonymous ทุกคนจึงใช้ window เดียวกัน ให้ลงทะเบียน proxy ตามหัวข้อถัดไป
+
+### หลัง reverse proxy
+
+`AddTrustedProxies` บอก forwarded-headers middleware ของ framework ว่าให้เชื่อ proxy ตัวไหน ให้เรียก `app.UseForwardedHeaders()` เป็น middleware ตัวแรก
+
+- เมื่อ request มาจาก proxy ที่เชื่อถือ `X-Forwarded-For` จะกลายเป็น remote address ซึ่ง rate limiter ใช้ และ audit log บันทึก
+- เมื่อ request มาจาก proxy ที่เชื่อถือ `X-Forwarded-Proto` จะกลายเป็น scheme ของ request
+- ถ้ามาจากที่อื่น ระบบละเลย header ผู้เรียกที่เข้าถึงแอปโดยตรงจึงตั้ง address ของตัวเองไม่ได้
+
+| การตั้งค่า (section `TrustedProxies`) | ค่าเริ่มต้น | ความหมาย |
+| --- | --- | --- |
+| `Addresses` | ไม่มี | IP address ของ proxy ที่เชื่อถือ |
+| `Networks` | ไม่มี | network ที่ proxy ที่เชื่อถือเชื่อมต่อเข้ามา ในรูป CIDR |
+| `ForwardLimit` | 1 | จำนวน proxy ระหว่าง client กับแอป |
+
+```json
+{
+  "TrustedProxies": {
+    "Networks": [ "172.18.0.0/16" ]
+  }
+}
+```
+
+สิ่งที่ต้องระบุ:
+
+- ระบบเชื่อถือ proxy บน loopback interface เสมอ proxy ที่อยู่บน host เดียวกันจึงไม่ต้องตั้งค่า
+- เมื่อ proxy รันใน container ให้ระบุ subnet ของ Docker network ที่ proxy ใช้ร่วมกับแอป (`docker network inspect <network>`)
+- ระบุเฉพาะที่ proxy ใช้ เพราะทุก address ใน network ที่เชื่อถือตั้ง address ของ client ได้
+
+ตอนลงทะเบียน ระบบตรวจ options ด้วย `TrustedProxyOptions.Validate()` ถ้า address หรือ network ใด parse ไม่ได้ หรือ forward limit ไม่เป็นค่าบวก จะ throw `InvalidOperationException` ที่ระบุชื่อ setting
+
+มี overload ที่รับ instance ของ `TrustedProxyOptions` แทน configuration
 
 ## options ที่ผ่านการตรวจสอบ
 
-`AddValidatedOptions` bind คลาส options กับ section ของ configuration และตรวจสอบตอน host เริ่มทำงาน ดังนั้น deployment ที่ตั้งค่าผิดจะล้มเหลวตอน boot พร้อมข้อความระบุชื่อ setting:
+`AddValidatedOptions` bind คลาส options กับ section ของ configuration และตรวจสอบตอน host เริ่มทำงาน deployment ที่ตั้งค่าผิดจึงล้มเหลวตอน boot พร้อมข้อความระบุชื่อ setting:
 
 ```csharp
 using Athenex.Whimclean.Api.AspNetCore.Configuration;
@@ -464,7 +562,15 @@ builder.Services.AddValidatedOptions<EmailOptions>(
 
 delegate ตรวจสอบคืนข้อความความล้มเหลว หรือ `null` เมื่อ options ถูกต้อง
 
-`ConfigurationPlaceholder.IsUnset` รู้จัก marker `<set-via-user-secrets>` (`ConfigurationPlaceholder.Value`) ที่ commit ไว้ใน `appsettings.json` สำหรับค่าที่ต้องมาจาก user secrets หรือ environment ค่าที่หายไปหรือว่างเปล่าถือว่ายังไม่ได้ตั้งเช่นกัน
+### ค่า placeholder
+
+`ConfigurationPlaceholder.IsUnset` รู้จัก marker `<set-via-user-secrets>` (`ConfigurationPlaceholder.Value`) marker นี้ commit ไว้ใน `appsettings.json` สำหรับค่าที่ต้องมาจาก user secrets หรือ environment ค่าที่หายไปหรือว่างเปล่าก็ถือว่ายังไม่ได้ตั้งเช่นกัน
+
+type เดียวกันนี้มีอยู่ใน `Athenex.Whimclean.Application.Configuration`:
+
+- ใช้สำหรับโค้ดนอกชั้น API เช่น infrastructure ที่อ่าน connection string
+- ตัวใน package นี้ส่งต่อไปยังตัวนั้น
+- ในหนึ่งไฟล์ให้ import namespace เดียวจากสองตัวนี้ ไม่ใช่ทั้งสอง มิฉะนั้นชื่อจะกำกวม
 
 ---
 

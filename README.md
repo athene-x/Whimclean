@@ -68,6 +68,7 @@ Each package has its own README with installation, boundaries and examples.
 | [`Mediator`](src/Athenex.Whimclean.Mediator/README.md) | Integration with [Mediator](https://github.com/martinothamar/Mediator): a pipeline behavior committing the unit of work after each command, and domain-event delivery as notifications. The application supplies `Mediator.SourceGenerator`. | `Application`, `Infrastructure`, `Mediator.Abstractions` |
 | [`Auditing`](src/Athenex.Whimclean.Auditing/README.md) | An audit log of every audited command's outcome, actor and field changes, written outside the unit of work. | `Application`, `Domain`, `Mediator.Abstractions` |
 | [`Auditing.AspNetCore`](src/Athenex.Whimclean.Auditing.AspNetCore/README.md) | Caller name, correlation id, address and user agent for the audit log, taken from the request. | `Auditing` |
+| [`Auditing.EntityFrameworkCore`](src/Athenex.Whimclean.Auditing.EntityFrameworkCore/README.md) | EF Core storage for the audit log: the table mapping and a writer that commits each entry through its own context. | `Auditing` |
 | [`Infrastructure.Email.Smtp`](src/Athenex.Whimclean.Infrastructure.Email.Smtp/README.md) | `IEmailSender` over SMTP with validated options. | `Application` |
 | [`Identity.Keycloak`](src/Athenex.Whimclean.Identity.Keycloak/README.md) | JWT bearer authentication with Keycloak's claim conventions and an admin API client for provisioning users. | `Domain` |
 
@@ -104,6 +105,9 @@ Auditing.AspNetCore
         -> Application
         -> Domain
 
+Auditing.EntityFrameworkCore
+    -> Auditing
+
 Identity.Keycloak
     -> Domain
 ```
@@ -122,7 +126,7 @@ Reference only the top-level packages an application uses; NuGet supplies their 
 | Add tenant-aware EF isolation | previous packages plus `Infrastructure.EntityFrameworkCore.Multitenancy` |
 | Add HTTP tenant resolution and membership authorization | previous packages plus `Api.AspNetCore.Multitenancy` |
 | Commit each command through Mediator | previous packages plus `Mediator` (and `Mediator.SourceGenerator` from the application) |
-| Audit every command | previous packages plus `Auditing` and `Auditing.AspNetCore` |
+| Audit every command | previous packages plus `Auditing`, `Auditing.AspNetCore` and `Auditing.EntityFrameworkCore` |
 | Authenticate with Keycloak and provision its users | previous packages plus `Identity.Keycloak` |
 | Send email over SMTP | previous packages plus `Infrastructure.Email.Smtp` |
 
@@ -148,6 +152,7 @@ dotnet add package Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Multiten
 dotnet add package Athenex.Whimclean.Api.AspNetCore.Multitenancy
 dotnet add package Athenex.Whimclean.Auditing
 dotnet add package Athenex.Whimclean.Auditing.AspNetCore
+dotnet add package Athenex.Whimclean.Auditing.EntityFrameworkCore
 dotnet add package Athenex.Whimclean.Infrastructure.Email.Smtp
 dotnet add package Athenex.Whimclean.Identity.Keycloak
 ```
@@ -626,6 +631,7 @@ The optional `Auditing` package records command outcomes rather than row fields.
 ```csharp
 using Athenex.Whimclean.Auditing;
 using Athenex.Whimclean.Auditing.AspNetCore;
+using Athenex.Whimclean.Auditing.EntityFrameworkCore;
 using Athenex.Whimclean.Domain.Results;
 using Athenex.Whimclean.Mediator;
 using Mediator;
@@ -643,11 +649,12 @@ public sealed record SuspendTenantCommand(Guid TenantId, string Reason)
 
 builder.Services.AddAuditing<Guid, Guid>();
 builder.Services.AddUnitOfWorkBehavior();
-builder.Services.AddScoped<IAuditLogWriter<Guid, Guid>, AuditLogWriter>();
+builder.Services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(
+    options => options.UseNpgsql(connectionString));
 builder.Services.AddHttpAuditRequestContext();
 ```
 
-`AddAuditing` must run before `AddUnitOfWorkBehavior` so the audit behavior wraps the unit of work and sees the committed outcome. `AddHttpAuditRequestContext` from `Auditing.AspNetCore` replaces the default `NullAuditRequestContext` with the request's actor name, correlation id (`X-Correlation-Id`, `X-Request-Id` or the trace identifier), remote address and user agent.
+`AddAuditing` must run before `AddUnitOfWorkBehavior` so the audit behavior wraps the unit of work and sees the committed outcome. `AddHttpAuditRequestContext` from `Auditing.AspNetCore` replaces the default `NullAuditRequestContext` with the request's actor name, correlation id (`X-Correlation-Id`, `X-Request-Id` or the trace identifier), remote address and user agent. `AddEntityFrameworkCoreAuditLog` from `Auditing.EntityFrameworkCore` registers the writer, which commits each entry through its own context; apply `AuditLogConfiguration<Guid, Guid>` in the context that owns the migrations so the `AuditLogs` table exists. An application that stores entries elsewhere registers its own `IAuditLogWriter<TUserId, TTenantId>` instead.
 
 ## Multitenancy
 
@@ -865,7 +872,8 @@ app.MapHealthEndpoints();
 | `MapHealthEndpoints` | Maps the anonymous `/health/live` and `/health/ready` endpoints; readiness runs the checks tagged `HealthCheckTags.Ready`; both are exempt from rate limiting. `AddDbContextCheck` comes from `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore`. |
 | `AddRequestRateLimiting` | A global fixed window per caller from the `RateLimiting` section (`PermitLimit`, default 300; `WindowSeconds`, default 60), validated through `RequestRateLimitOptions.Validate()`. Pair with `app.UseRateLimiter()`. |
 | `AddValidatedOptions` | Binds an options class to a section and validates it at startup. |
-| `ConfigurationPlaceholder.IsUnset` | Detects the `<set-via-user-secrets>` marker left in committed settings. |
+| `AddTrustedProxies` | Trusts `X-Forwarded-For` and `X-Forwarded-Proto` only from the proxies in the `TrustedProxies` section (`Addresses`, `Networks`, `ForwardLimit`), so the rate limiter and the audit log see the client behind a reverse proxy. Pair with `app.UseForwardedHeaders()`. |
+| `ConfigurationPlaceholder.IsUnset` | Detects the `<set-via-user-secrets>` marker left in committed settings. Also in `Athenex.Whimclean.Application.Configuration` for code outside the API layer. |
 
 ## Further reading
 

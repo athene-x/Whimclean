@@ -1,8 +1,8 @@
 # Athenex.Whimclean.Infrastructure.Email.Smtp
 
-[ภาษาไทย](README-TH.md)
+[ภาษาไทย](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Infrastructure.Email.Smtp/README-TH.md)
 
-SMTP implementation of `IEmailSender` from `Athenex.Whimclean.Application`, over `System.Net.Mail`.
+Sends email over SMTP. It implements `IEmailSender` from `Athenex.Whimclean.Application` on top of `System.Net.Mail`.
 
 ## Install
 
@@ -11,6 +11,23 @@ dotnet add package Athenex.Whimclean.Infrastructure.Email.Smtp
 ```
 
 ## Register
+
+Supply the options from configuration or in code.
+
+### From configuration
+
+Pass the configuration. The options bind from the `Email` section, or from the section you name:
+
+```csharp
+using Athenex.Whimclean.Infrastructure.Email.Smtp;
+
+services.AddSmtpEmailSender(configuration);              // "Email" section
+services.AddSmtpEmailSender(configuration, "Mail");      // another section
+```
+
+The options are validated when the host starts, in a web application and in a worker alike. A missing setting stops the application from starting.
+
+### In code
 
 ```csharp
 using Athenex.Whimclean.Infrastructure.Email.Smtp;
@@ -26,23 +43,45 @@ services.AddSmtpEmailSender(options =>
 });
 ```
 
-In an ASP.NET Core host, bind and validate the options from the `Email` section instead and call the registration without a delegate:
+With the delegate, the options are validated when first used, not at startup.
 
-```csharp
-using Athenex.Whimclean.Api.AspNetCore.Configuration;
-using Athenex.Whimclean.Infrastructure.Email.Smtp;
+## Options
 
-services.AddValidatedOptions<SmtpEmailOptions>(configuration, SmtpEmailOptions.SectionName, options => options.Validate());
-services.AddSmtpEmailSender();
-```
+`SmtpEmailOptions` holds these settings:
 
-`SmtpEmailOptions` holds `Host`, `Port` (default 587), `From`, `FromName`, `User`, `Password`, `EnableSsl` (default `true`) and `TimeoutSeconds` (default 30). With the delegate the options are validated when first used; with `AddValidatedOptions` they are validated at startup. `Validate()` fails with a message naming the setting when `Host` or `From` is missing, `Port` is not a valid TCP port, or `TimeoutSeconds` is not positive.
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `Host` | none, required | SMTP server host name. |
+| `Port` | 587 | SMTP server port. Must be a valid TCP port. |
+| `From` | none, required | Address a message is sent from when it names no sender. |
+| `FromName` | none | Display name shown with `From`. |
+| `User` | none | User name for authentication. Leave unset to send no credentials. |
+| `Password` | none | Password for authentication. |
+| `EnableSsl` | `true` | Negotiates STARTTLS with the server. |
+| `TimeoutSeconds` | 30 | Send timeout. Must be positive. |
+
+`Validate()` fails with a message that names the setting when:
+
+- `Host` or `From` is missing;
+- `Port` is not a valid TCP port;
+- `TimeoutSeconds` is not positive.
 
 ## Behavior
 
-- A message with both bodies is sent as plain text with an HTML alternate view; a single body is sent as is.
-- `From` on the message overrides the configured sender; `ReplyTo`, CC, BCC and attachments map directly, attachments keeping their declared content type.
-- `EnableSsl` negotiates STARTTLS and is on by default; credentials are sent only when `User` is set. A new `SmtpClient` with the configured timeout is created per send.
-- The sender is registered with `TryAddScoped`, so an application-supplied `IEmailSender` wins.
+**Message content**
+
+- A message with both bodies is sent as plain text with an HTML alternate view. A message with one body is sent as is.
+- `From` on the message overrides the configured sender.
+- `ReplyTo`, CC, BCC and attachments map directly. Attachments keep their declared content type.
+
+**Connection**
+
+- `EnableSsl` negotiates STARTTLS and is on by default.
+- Credentials are sent only when `User` is set.
+- Each send creates a new `SmtpClient` with the configured timeout.
+
+**Registration**
+
+- The sender is registered with `TryAddScoped`, so an `IEmailSender` the application supplies wins.
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

@@ -2,16 +2,45 @@
 
 [English](README.md)
 
-Audit log สำหรับแอปพลิเคชัน Whimclean: ทุก command ที่ถูกทำเครื่องหมายว่าต้อง audit จะถูกบันทึกพร้อมผู้กระทำ เป้าหมาย ผลลัพธ์ และการเปลี่ยนแปลงของ field ที่ domain event รายงาน ไม่ว่าจะสำเร็จ ล้มเหลว หรือ throw รายการถูกเขียนนอก unit of work ของ command ดังนั้นความพยายามที่ล้มเหลวยังคงทิ้งร่องรอยไว้ ขณะที่การเปลี่ยนแปลงของมันเองถูก roll back
+Audit log สำหรับแอปพลิเคชัน Whimclean ระบบบันทึกทุก command ที่ทำเครื่องหมายว่าต้อง audit พร้อมผู้กระทำ เป้าหมาย ผลลัพธ์ และการเปลี่ยนแปลงของ field ที่ domain event รายงาน ระบบบันทึกไม่ว่า command นั้นจะสำเร็จ ล้มเหลว หรือ throw
+
+ระบบเขียนรายการนอก unit of work ของ command ความพยายามที่ล้มเหลวจึงยังทิ้งร่องรอยไว้ ขณะที่การเปลี่ยนแปลงของมันเอง roll back
 
 ## ติดตั้ง
 
 ```shell
 dotnet add package Athenex.Whimclean.Auditing
-dotnet add package Athenex.Whimclean.Auditing.AspNetCore   # in the API host
+dotnet add package Athenex.Whimclean.Auditing.AspNetCore            # in the API host
+dotnet add package Athenex.Whimclean.Auditing.EntityFrameworkCore   # EF Core storage
 ```
 
 แพ็กเกจนี้ขึ้นกับ `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain` และ `Mediator.Abstractions` แอปพลิเคชันเป็นผู้จัดหา Mediator source generator เช่นเดียวกับที่ทำสำหรับ `Athenex.Whimclean.Mediator`
+
+## ลงทะเบียน
+
+```csharp
+using Athenex.Whimclean.Auditing;
+using Athenex.Whimclean.Auditing.AspNetCore;
+using Athenex.Whimclean.Auditing.EntityFrameworkCore;
+using Athenex.Whimclean.Mediator;
+using Microsoft.EntityFrameworkCore;
+
+services
+    .AddAuditing<Guid, Guid>()          // before AddUnitOfWorkBehavior
+    .AddMediatorDomainEventDispatcher()
+    .AddUnitOfWorkBehavior();
+services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(   // Athenex.Whimclean.Auditing.EntityFrameworkCore
+    options => options.UseNpgsql(connectionString));
+services.AddHttpAuditRequestContext();                 // Athenex.Whimclean.Auditing.AspNetCore
+```
+
+- `AddAuditing` ต้องมาก่อน `AddUnitOfWorkBehavior` เพราะ Mediator รัน behavior ตามลำดับการลงทะเบียน และ audit behavior ต้องห่อ unit of work ไว้ จึงจะเห็นผลลัพธ์ที่ commit แล้ว
+- `IAuditLogWriter<TUserId, TTenantId>` ลงทะเบียนแยกต่างหาก โดย `AddEntityFrameworkCoreAuditLog` หรือโดยแอปพลิเคชัน ตัวอย่างนี้ใช้แพ็กเกจ EF Core ถ้าใช้ writer ที่เขียนเอง ตามหัวข้อ "สร้าง writer" ด้านล่าง ให้ลงทะเบียนด้วย `services.AddScoped<IAuditLogWriter<Guid, Guid>, AuditLogWriter>()` แทน
+
+`AddAuditing<TUserId, TTenantId>` รับ type argument สองตัว คือ local user id และ tenant id ทั้งคู่เป็น value type method นี้ลงทะเบียนแต่ละอย่างต่อไปนี้ เว้นแต่มีการลงทะเบียนไว้แล้ว:
+
+- `AuditCommandBehavior<,>`, `AuditChangeCollector` และ `AuditLogRecorder<TUserId, TTenantId>` แบบ scoped
+- `TimeProvider.System` และ `NullAuditRequestContext`
 
 ## ทำเครื่องหมาย command ว่าต้อง audit
 
@@ -31,7 +60,20 @@ public sealed record SuspendTenantCommand(Guid TenantId, string Reason)
 }
 ```
 
-`AuditDescriptor` รับ `Action` และ `EntityType` ตามด้วยค่าเลือกได้ `EntityId`, `EntityReference`, `TenantId`, `Reason` และ `Metadata` (dictionary ที่ถูก serialize เป็น JSON object) command ที่สร้าง entity ปล่อย `EntityId` เป็น null ไว้ behavior จะเติมให้จาก `Result<T>` ที่สำเร็จซึ่งมีค่าเป็น `Guid`, string หรือชนิด primitive เช่นตัวเลข `TenantId` ต้องเป็นชนิดของ tenant id ที่ลงทะเบียนกับ `AddAuditing` ค่าที่เป็นชนิดอื่นจะถูกละเว้น
+`AuditDescriptor` รับค่าดังนี้:
+
+| ค่า | จำเป็น | ความหมาย |
+| --- | --- | --- |
+| `Action` | ต้องระบุ | command เช่น `Tenant.Suspend` |
+| `EntityType` | ต้องระบุ | ชนิดของ entity ที่ command กระทำ |
+| `EntityId` | เลือกได้ | identifier ของ entity ที่ command กระทำ ในรูปข้อความ |
+| `EntityReference` | เลือกได้ | ชื่ออ้างอิงของ entity ที่คนอ่านเข้าใจ |
+| `TenantId` | เลือกได้ | tenant ที่การกระทำนี้เกี่ยวข้อง |
+| `Reason` | เลือกได้ | เหตุผลที่ผู้เรียกให้ไว้ |
+| `Metadata` | เลือกได้ | dictionary ที่ serialize เป็น JSON object |
+
+- command ที่สร้าง entity ปล่อย `EntityId` เป็น null แล้ว behavior จะเติมให้จาก `Result<TValue>` ที่สำเร็จ ซึ่งมีค่าเป็น `Guid`, string หรือชนิด primitive เช่นตัวเลข
+- `TenantId` ต้องเป็นชนิดของ tenant id ที่ลงทะเบียนกับ `AddAuditing` ระบบไม่ใช้ค่าที่เป็นชนิดอื่น
 
 ## รายงานการเปลี่ยนแปลงจาก domain event
 
@@ -53,11 +95,21 @@ public sealed class TenantRenamedAuditHandler(IAuditChangeCollector collector)
 }
 ```
 
-`IAuditChangeCollector` มี `Add(field, oldValue, newValue)`, `SetEntityReference(reference)` และ `SetTenantId(tenantId)` ค่าที่ descriptor ระบุไว้แล้วมีลำดับความสำคัญเหนือค่าจาก collector
+`IAuditChangeCollector` มี member ดังนี้:
+
+| Member | ทำอะไร |
+| --- | --- |
+| `Add(field, oldValue, newValue)` | บันทึกว่า `field` เปลี่ยน |
+| `SetEntityReference(reference)` | กำหนด entity reference ของรายการ |
+| `SetTenantId(tenantId)` | กำหนด tenant ของรายการ |
+
+ค่าที่ descriptor ระบุไว้แล้วมีผลเหนือค่าจาก collector
 
 ## สร้าง writer
 
-รายการต้อง commit บน connection ของตัวเอง `DbContext` factory ทำแบบนั้นได้ ส่วนตารางถูก map และ migrate โดย context หลักของแอปพลิเคชัน:
+เมื่อใช้ EF Core แพ็กเกจ `Athenex.Whimclean.Auditing.EntityFrameworkCore` มี writer และการ map ตารางให้แล้ว ให้เรียก `AddEntityFrameworkCoreAuditLog<Guid, Guid>(options => ...)` แล้วข้ามหัวข้อนี้ได้
+
+เขียน writer เองเมื่อใช้ที่เก็บแบบอื่น รายการต้อง commit บน connection ของตัวเอง `DbContext` factory ทำแบบนั้นได้ ส่วน context หลักของแอปพลิเคชันเป็นผู้ map และ migrate ตาราง:
 
 ```csharp
 using Athenex.Whimclean.Auditing;
@@ -75,7 +127,9 @@ public sealed class AuditLogWriter(IDbContextFactory<AuditLogDbContext> factory)
 }
 ```
 
-map `Changes` และ `Metadata` เป็น JSON column และกำหนดขนาด column ข้อความตามค่า `AuditLog<,>.Maximum…Length` entity จะ trim และตัดข้อความให้พอดีกับขนาดเหล่านั้น การเขียนจึงไม่ล้มเหลวเพราะความยาว:
+map `Changes` และ `Metadata` เป็น JSON column โดย `AuditJson` สร้างเอกสาร JSON ด้วยค่าเริ่มต้นแบบ web (camelCase) และคง null ไว้ การเปลี่ยนค่าเป็น `null` จึงยังมองเห็นได้
+
+กำหนดขนาด column ข้อความตามค่า `AuditLog<,>.Maximum…Length` โดย entity จะ trim และตัดข้อความให้พอดีกับขนาดเหล่านั้น การเขียนจึงไม่ล้มเหลวเพราะความยาวเลย:
 
 | ค่าคงที่ | ความยาว |
 | --- | --- |
@@ -90,36 +144,21 @@ map `Changes` และ `Metadata` เป็น JSON column และกำห�
 | `MaximumIpAddressLength` | 45 |
 | `MaximumUserAgentLength` | 500 |
 
-เอกสาร JSON ถูกสร้างโดย `AuditJson` ด้วยค่าเริ่มต้นแบบ web (camelCase) และคง null ไว้ การเปลี่ยนค่าเป็น `null` จึงยังมองเห็นได้
-
-## ลงทะเบียน
-
-```csharp
-using Athenex.Whimclean.Auditing;
-using Athenex.Whimclean.Auditing.AspNetCore;
-using Athenex.Whimclean.Mediator;
-
-services
-    .AddAuditing<Guid, Guid>()          // before AddUnitOfWorkBehavior
-    .AddMediatorDomainEventDispatcher()
-    .AddUnitOfWorkBehavior();
-services.AddScoped<IAuditLogWriter<Guid, Guid>, AuditLogWriter>();
-services.AddHttpAuditRequestContext();  // Athenex.Whimclean.Auditing.AspNetCore
-```
-
-`AddAuditing` ต้องมาก่อน `AddUnitOfWorkBehavior`: Mediator รัน behavior ตามลำดับการลงทะเบียน และ audit behavior ต้องห่อ unit of work ไว้เพื่อเห็นผลลัพธ์ที่ commit แล้ว การเขียน audit เองไม่สามารถยกเลิกได้: ผลลัพธ์ที่เกิดขึ้นแล้วจะถูกบันทึกเสมอ และ exception จาก handler จะถูกบันทึกแล้ว throw ต่อ
-
-`AddAuditing<TUserId, TTenantId>` ลงทะเบียน `AuditCommandBehavior<,>`, `AuditChangeCollector` และ `AuditLogRecorder<TUserId, TTenantId>` แบบ scoped พร้อม `TimeProvider.System` และ `NullAuditRequestContext` เว้นแต่มีการลงทะเบียนแต่ละอย่างไว้แล้ว type argument คือ local user id และ tenant id ซึ่งต้องเป็น value type ทั้งคู่ `IAuditLogWriter<TUserId, TTenantId>` ลงทะเบียนแยกต่างหาก นอก HTTP request `NullAuditRequestContext` ยังคงอยู่ และรายการที่ไม่รู้ผู้เรียกจะถูกระบุเป็น `system`
-
 ## รายการหนึ่งเก็บอะไรบ้าง
 
 | Field | ที่มา |
 | --- | --- |
 | `Id`, `OccurredAt` | `Guid` เวอร์ชัน 7 และนาฬิกาจาก `TimeProvider` ปรับเป็น UTC |
-| `ActorId`, `ActorName`, `ActorType` | `ICurrentUser<TUserId>` และชื่อผู้กระทำจาก request context ถ้าไม่มีใช้ user id ในรูปข้อความแทน; `system` เมื่อทั้งคู่ไม่รู้ผู้เรียก |
-| `Action`, `EntityType`, `EntityId`, `EntityReference`, `TenantId`, `Reason`, `Metadata` | descriptor เติมเต็มโดย collector |
+| `ActorId`, `ActorName`, `ActorType` | `ICurrentUser<TUserId>` และชื่อผู้กระทำจาก request context ถ้าไม่มีชื่อ ใช้ user id ในรูปข้อความแทน เป็น `system` เมื่อทั้งคู่ไม่รู้ผู้เรียก |
+| `Action`, `EntityType`, `EntityId`, `EntityReference`, `TenantId`, `Reason`, `Metadata` | descriptor โดย collector เติมส่วนที่ขาด |
 | `Result`, `ErrorCode` | `AuditResult.Success` หรือ `AuditResult.Failed` พร้อม error code ของ `Result` ที่ล้มเหลว หรือชื่อชนิดของ exception |
 | `Changes` | การเปลี่ยนแปลงจาก collector ในรูป JSON array เฉพาะเมื่อสำเร็จ |
 | `CorrelationId`, `IpAddress`, `UserAgent` | request context |
+
+## พฤติกรรม
+
+- การเขียน audit เองยกเลิกไม่ได้ ระบบบันทึกผลลัพธ์ที่เกิดขึ้นแล้วเสมอ
+- ระบบบันทึก exception จาก handler แล้ว throw ต่อ
+- นอก HTTP request `NullAuditRequestContext` ยังคงอยู่ รายการที่ไม่รู้ผู้เรียกจะระบุผู้กระทำเป็น `system`
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean

@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-contract ของชั้น application และโมเดลคำขอที่ผ่านการตรวจสอบแล้ว สำหรับแอปพลิเคชัน clean architecture บน .NET 10 และ .NET 11
+contract ของชั้น application และ request model ที่ผ่านการตรวจสอบแล้ว สำหรับแอปพลิเคชัน clean architecture บน .NET 10 และ .NET 11
 
 ## การติดตั้ง
 
@@ -10,7 +10,7 @@ contract ของชั้น application และโมเดลคำขอ�
 dotnet add package Athenex.Whimclean.Application
 ```
 
-แพ็กเกจนี้ขึ้นกับ `Athenex.Whimclean.Domain` เท่านั้น
+แพ็กเกจนี้ขึ้นกับ `Athenex.Whimclean.Domain` เท่านั้น ไม่ขึ้นกับ EF Core, ASP.NET Core Identity, ผู้ให้บริการฐานข้อมูล หรือ multitenancy
 
 ## ผู้ใช้ปัจจุบัน
 
@@ -29,7 +29,16 @@ public sealed class CreateOrderHandler(ICurrentUser<Guid> currentUser)
 }
 ```
 
-interface นี้มีสมาชิกเดียวคือ `TryGetUserId(out TUserId userId)`; `GetRequiredUserId()` เป็น extension method ใน `CurrentUserExtensions` API หรือ host เป็นผู้ implement interface นี้จาก claim, identity ของ system user หรือบริบทการทำงานอื่นที่เชื่อถือได้ `StaticCurrentUser<TUserId>` เป็น implementation สำเร็จรูปที่ตอบ user id คงที่ค่าเดียวเสมอ สำหรับ background job และการทดสอบ
+- interface นี้มีสมาชิกเดียวคือ `TryGetUserId(out TUserId userId)`
+- `GetRequiredUserId()` เป็น extension method ใน `CurrentUserExtensions`
+- API หรือ host เป็นผู้ implement interface นี้จาก claim, identity ของ system user หรือบริบทการทำงานอื่นที่เชื่อถือได้
+- `StaticCurrentUser<TUserId>` เป็น implementation สำเร็จรูปที่ตอบ user id คงที่ค่าเดียวเสมอ ใช้กับ background job และการทดสอบ
+
+### กำหนดผู้ใช้ปัจจุบันนอก request
+
+`ICurrentUserInitializer<TUserId>` ให้โค้ด bootstrap ตอนเริ่มระบบและ seeder ระบุผ่าน `SetUserId` ว่าการเขียนของตนเป็นของผู้ใช้คนใด
+
+แพ็กเกจ ASP.NET Core implement interface นี้พร้อมกับ `ICurrentUser<TUserId>` แบบ request-scoped (`RequestCurrentUser<TUserId>` ซึ่ง `AddLocalUserResolution<TUserId>` ลงทะเบียนให้)
 
 ## Unit of work
 
@@ -39,7 +48,9 @@ interface นี้มีสมาชิกเดียวคือ `TryGetUserI
 await unitOfWork.CommitAsync(cancellationToken);
 ```
 
-แพ็กเกจ EF Core infrastructure ลงทะเบียน business context ของตนเป็น contract นี้ เมื่อฐานข้อมูลรายงานความขัดแย้งแบบ concurrency แพ็กเกจนั้นจะ throw `PersistenceConcurrencyException` (ใน `Athenex.Whimclean.Application.Persistence`) โค้ด application จึงไม่ต้องพึ่งพาชนิด exception ของ EF Core
+แพ็กเกจ EF Core infrastructure ลงทะเบียน business context ของตนเป็น contract นี้
+
+เมื่อฐานข้อมูลรายงาน concurrency conflict แพ็กเกจนั้นจะ throw `PersistenceConcurrencyException` (ใน `Athenex.Whimclean.Application.Persistence`) โค้ด application จึงไม่ต้องพึ่งพาชนิด exception ของ EF Core เลย
 
 ## list query ที่ผ่านการตรวจสอบ
 
@@ -56,15 +67,34 @@ var options = new ListQueryOptions(
     size: 20);
 ```
 
-ขีดจำกัดเป็นค่าคงที่บน `ListQueryOptions`: page มีค่า default 1 และ size มีค่า default 10, size ต้องไม่เกิน 100, ข้อความค้นหาถูกตัดช่องว่างหัวท้ายและจำกัดที่ 200 ตัวอักษร และหนึ่ง query มี sort term ได้ไม่เกิน 5 รายการและ filter ไม่เกิน 10 รายการ `Offset` ถูกคำนวณไว้ล่วงหน้าจาก page และ size
+ขีดจำกัดเป็นค่าคงที่บน `ListQueryOptions`:
+
+| Input | ขีดจำกัด |
+| --- | --- |
+| Page | ค่า default คือ 1 |
+| Size | ค่า default คือ 10 ต้องไม่เกิน 100 |
+| ข้อความค้นหา | ตัดช่องว่างหัวท้าย ต้องไม่เกิน 200 ตัวอักษร |
+| Sort term | ไม่เกิน 5 รายการต่อ query |
+| Filter | ไม่เกิน 10 รายการต่อ query |
+
+`Offset` คำนวณไว้ล่วงหน้าจาก page และ size
 
 infrastructure ควรแปลงเฉพาะชื่อฟิลด์และ operator ที่ application อนุมัติแล้วให้เป็น expression ของฐานข้อมูล ห้ามรันชื่อฟิลด์ที่ client ส่งมาตามอำเภอใจแบบ dynamic
 
-`FacetQueryOptions` ให้ input ที่มีขอบเขตแบบเดียวกันสำหรับ query ค่าที่ไม่ซ้ำหรือ facet; `limit` ของมันจำกัดจำนวนค่าที่ facet หนึ่งคืนได้ (default 100 สูงสุด 1000) `FilterTerm` ยังรองรับการเปรียบเทียบ `NotEqual`, `Contains`, `StartsWith`, `EndsWith` และ `In` แบบหลายค่า (สูงสุด 25 ค่า); ค่าของ filter ถูกส่งผ่านตามเดิมทุกตัวอักษร ข้อมูลที่ช่องว่างมีความหมายจึงยังจับคู่ได้
+### filter term
+
+`FilterTerm` ยังรองรับการเปรียบเทียบ `NotEqual`, `Contains`, `StartsWith`, `EndsWith` และ `In` แบบหลายค่า (สูงสุด 25 ค่า)
+
+ระบบส่งค่าของ filter ต่อไปตามเดิมทุกตัวอักษร ข้อมูลที่ช่องว่างมีความหมายจึงยังจับคู่ได้
 
 ### filter expression
 
-`filters` ของ constructor ถูกเชื่อมด้วย `and` ส่วน filter ที่ต้องการ `or` เป็นต้นไม้ของ `FilterNode` โดย `FilterTerm` คือการเปรียบเทียบหนึ่งตัว และ `FilterGroup` เชื่อม node ตั้งแต่สองตัวขึ้นไปด้วย `FilterLogic.And` หรือ `FilterLogic.Or` ใช้ `ListQueryOptions.WithFilter` สร้าง options จากต้นไม้นี้:
+`filters` ของ constructor เชื่อมกันด้วย `and` ส่วน filter ที่ต้องการ `or` เป็นต้นไม้ของ `FilterNode`:
+
+- `FilterTerm` คือการเปรียบเทียบหนึ่งตัว
+- `FilterGroup` เชื่อม node ตั้งแต่สองตัวขึ้นไปด้วย `FilterLogic.And` หรือ `FilterLogic.Or`
+
+`ListQueryOptions.WithFilter` สร้าง options จากต้นไม้นี้:
 
 ```csharp
 var filter = new FilterGroup(FilterLogic.And,
@@ -80,15 +110,63 @@ var filter = new FilterGroup(FilterLogic.And,
 var options = ListQueryOptions.WithFilter(filter: filter, page: 1, size: 20);
 ```
 
-- group ที่มีลูกเป็น group ซึ่งใช้ตรรกะเดียวกันจะรวมลูกนั้นเข้ามา `a and (b and c)` จึงเท่ากับ `a and b and c`
-- `Terms` คืนการเปรียบเทียบทุกตัวใต้ node ตามลำดับที่เขียน `Depth` นับจำนวนชั้นของ group ที่ซ้อนกัน และ `HasDisjunction` บอกว่ามี group ใดใช้ `Or` หรือไม่
+- group ที่มีลูกใช้ตรรกะเดียวกันจะรวมลูกนั้นเข้ามา `a and (b and c)` จึงเท่ากับ `a and b and c`
+- `Terms` คืนการเปรียบเทียบทุกตัวใต้ node ตามลำดับที่เขียน
+- `Depth` นับจำนวนชั้นของ group ที่ซ้อนกัน
+- `HasDisjunction` บอกว่ามี group ใดใช้ `Or` หรือไม่
 - expression หนึ่งตัวมีการเปรียบเทียบได้ไม่เกิน 20 ตัว (`MaximumFilterTerms`) และซ้อน group ได้ไม่เกิน 3 ชั้น (`MaximumFilterDepth`) ถ้าเกิน `WithFilter` จะ throw `ArgumentException`
 
-`ListQueryOptions.Filter` คือ expression ทั้งก้อน หรือ `null` เมื่อไม่มี options ที่สร้างจาก `filters` ก็ให้ค่านี้เช่นกัน โดยเชื่อมด้วย `and` ส่วน `ListQueryOptions.Filters` คืนรายการการเปรียบเทียบตราบที่ expression ใช้แค่ `and` และ throw `InvalidOperationException` เมื่อ expression มี `or` เพราะรายการแบนแสดง `or` ไม่ได้ query ที่รองรับ `or` ต้องอ่าน `Filter`
+options มี property สองตัวที่ให้ค่า filter:
+
+| Property | ค่า |
+| --- | --- |
+| `ListQueryOptions.Filter` | expression ทั้งก้อน หรือ `null` เมื่อไม่มี options ที่สร้างจาก `filters` ก็ให้ค่าที่นี่เช่นกัน โดยเชื่อมด้วย `and` |
+| `ListQueryOptions.Filters` | รายการการเปรียบเทียบ ตราบที่ expression ใช้แค่ `and` เมื่อ expression มี `or` จะ throw `InvalidOperationException` เพราะรายการแบนแสดง `or` ไม่ได้ |
+
+query ที่รองรับ `or` อ่าน `Filter`
+
+### facet query
+
+`FacetQueryOptions` ให้ input ที่มีขอบเขตแบบเดียวกัน สำหรับ query ค่าที่ไม่ซ้ำหรือ facet `limit` ของ options นี้จำกัดจำนวนค่าที่ facet หนึ่งคืนได้ (default 100 สูงสุด 1000)
+
+### ค่า enum ใน filter
+
+`EnumFilter` (ใน `Athenex.Whimclean.Application.Queries`) แปลงค่าของ filter เป็นสมาชิกของ enum โดยไม่สนใจตัวพิมพ์เล็กใหญ่ และปฏิเสธค่าที่ไม่ได้นิยามไว้:
+
+- `TryParse<TEnum>` จัดการค่าเดียว
+- `Parse<TEnum>` เก็บเฉพาะสมาชิกที่ถูกต้องจากรายการ
+
+validator ของ API (`AllowEnumFilterField<TEnum>` ใน `Athenex.Whimclean.Api.AspNetCore`) และ filter ฝั่ง persistence จึงเห็นตรงกันว่าชื่อใดถูกต้อง
+
+### รายการที่ active
+
+`WhereActive()` ใน `ActivatableQueryExtensions` กรอง `IQueryable<T>` หรือ `IEnumerable<T>` ของ entity ที่เป็น `IActivatable` ให้เหลือเฉพาะรายการที่ active
+
+## การ parse query string อยู่ในแพ็กเกจ API
+
+ไวยากรณ์ filter แบบ `field:operator:value` และไวยากรณ์ sort แบบ `-field` เป็นเรื่องของ HTTP edge `ListQueryParser` จึงอยู่ใน `Athenex.Whimclean.Api.AspNetCore.Queries` (ย้ายไปตั้งแต่ 2.0) parser นี้แปลงค่าดิบจาก query string ให้เป็น `ListQueryOptions`:
+
+```csharp
+using Athenex.Whimclean.Api.AspNetCore.Queries;
+
+var options = ListQueryParser.Parse(searchTerm, sort, filters, page, size);
+```
+
+ไวยากรณ์ของ expression `filter` ก็อยู่ที่นั่นเช่นกัน หลัง `IFilterParser` README ของแพ็กเกจ [`Athenex.Whimclean.Api.AspNetCore`](../Athenex.Whimclean.Api.AspNetCore/README-TH.md) อธิบายไว้ในหัวข้อ filter expression
+
+แพ็กเกจนี้มีเฉพาะโมเดลที่ parse แล้ว: `ListQueryOptions`, `SortTerm`, `FilterNode`, `FilterTerm`, `FilterGroup`, `FilterLogic`, `FilterOperator`, `SortDirection` และ `FacetQueryOptions`
 
 ## ผลลัพธ์การแบ่งหน้า
 
 ใช้ `OffsetPagedResult<T>` สำหรับหน้าแบบมีหมายเลข และ `KeysetPagedResult<T, TKey>` สำหรับการเลื่อนหน้าแบบ cursor
+
+extension `Map` ใน `OffsetPagedResultExtensions` แปลงรายการในหน้า โดยคงหมายเลขหน้า ขนาด และยอดรวมไว้ ใช้เปลี่ยน projection ฝั่ง persistence ให้เป็นโมเดลตอบกลับ:
+
+```csharp
+using Athenex.Whimclean.Application.Pagination;
+
+OffsetPagedResult<OrderResponse> response = page.Map(order => new OrderResponse(order.Id));
+```
 
 ## ขอบเขตของอีเมล
 
@@ -115,46 +193,21 @@ var invoice = new EmailMessage(
     attachments: [new EmailAttachment("invoice.pdf", pdfBytes, "application/pdf")]);
 ```
 
-ข้อความต้องมีผู้รับอย่างน้อยหนึ่งคน และมี `textBody` หรือ `htmlBody` อย่างใดอย่างหนึ่ง; ที่อยู่อีเมลและหัวเรื่องถูกตัดช่องว่างหัวท้าย `EmailAttachment` รับชื่อไฟล์, เนื้อหาเป็น `ReadOnlyMemory<byte>` และ content type ที่มีค่า default เป็น `application/octet-stream`
+- ข้อความต้องมีผู้รับอย่างน้อยหนึ่งคน และมี `textBody` หรือ `htmlBody` อย่างใดอย่างหนึ่ง
+- ระบบตัดช่องว่างหัวท้ายของที่อยู่อีเมลและหัวเรื่อง
+- `EmailAttachment` รับชื่อไฟล์, เนื้อหาเป็น `ReadOnlyMemory<byte>` และ content type ที่มีค่า default เป็น `application/octet-stream`
 
 โปรเจกต์ infrastructure ที่นำไปใช้เป็นผู้รับผิดชอบการส่งผ่าน SMTP หรือผู้ให้บริการเฉพาะราย
 
-แพ็กเกจนี้ไม่ขึ้นกับ EF Core, ASP.NET Core Identity, ผู้ให้บริการฐานข้อมูล หรือ multitenancy
+## ค่าที่ยังเป็น placeholder
 
-## ไวยากรณ์ของ list query
+`ConfigurationPlaceholder.IsUnset` (namespace `Athenex.Whimclean.Application.Configuration`) บอกว่าค่า setting:
 
-`ListQueryParser` ซึ่งแปลงค่าดิบจาก query string ให้เป็น `ListQueryOptions` อยู่ในแพ็กเกจ [`Athenex.Whimclean.Api.AspNetCore`](../Athenex.Whimclean.Api.AspNetCore/README-TH.md) (namespace `Athenex.Whimclean.Api.AspNetCore.Queries`) ตั้งแต่ 2.0 เพราะไวยากรณ์ของ query string เป็นเรื่องของชั้น presentation แพ็กเกจนี้ยังคงเป็นเจ้าของ `ListQueryOptions`, `SortTerm`, `FilterNode`, `FilterTerm`, `FilterGroup`, `FilterLogic`, `FilterOperator`, `SortDirection`, `EnumFilter` และ `FacetQueryOptions` ที่ parser สร้างขึ้น ไวยากรณ์ที่ทุก API ใช้ร่วมกัน:
+- ยังเป็น marker `<set-via-user-secrets>` (`ConfigurationPlaceholder.Value`) ที่ commit ไว้ใน `appsettings.json` หรือ
+- หายไปหรือว่างเปล่า
 
-| พารามิเตอร์ | รูปแบบ | ตัวอย่าง |
-| --- | --- | --- |
-| `searchTerm` | ข้อความอิสระ | `searchTerm=acme` |
-| `sort` | ชื่อฟิลด์คั่นด้วยจุลภาค ใส่ `-` นำหน้าเพื่อเรียงจากมากไปน้อย | `sort=name,-createdAt` |
-| `filters` | `field:operator:value` หนึ่งรายการต่อพารามิเตอร์ที่ส่งซ้ำ | `filters=status:in:Active,Suspended` |
-| `filter` | expression หนึ่งค่าที่มี `and`, `or` และวงเล็บ ใช้แทน `filters` | `filter=status eq 'Active' or status eq 'Suspended'` |
-| `page`, `size` | หมายเลขหน้าเริ่มที่หนึ่งและขนาดหน้า | `page=2&size=20` |
+โค้ดชั้น infrastructure ใช้เพื่อปฏิเสธ connection string หรือ secret ที่ยังไม่มีใครใส่ค่า
 
-operator ได้แก่ `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `cn` (contains), `sw`, `ew` และ `in` (ค่าคั่นด้วยจุลภาค); รหัส operator ไม่สนใจตัวพิมพ์เล็กใหญ่ `Parse`, `ParseSort` และ `ParseFilters` ของ parser จะ throw `FormatException` เมื่อ input ไม่ถูกต้อง ส่วน `TryParseFilter` และ `TryParseSort` รายงานข้อผิดพลาดที่อ่านเข้าใจได้โดยไม่ throw ซึ่งแพ็กเกจ API ใช้สำหรับการตรวจสอบ ไวยากรณ์ของ `filter` อยู่หลัง `IFilterParser` ของแพ็กเกจ API และอธิบายไว้ในหัวข้อ "filter expression" ของ README แพ็กเกจนั้น
-
-```csharp
-using Athenex.Whimclean.Api.AspNetCore.Queries;
-
-var options = ListQueryParser.Parse(searchTerm, sort, filters, page, size);
-```
-
-`EnumFilter` (ใน `Athenex.Whimclean.Application.Queries`) แปลงค่าของ filter เป็นสมาชิกของ enum โดยไม่สนใจตัวพิมพ์เล็กใหญ่ และปฏิเสธค่าที่ไม่ได้นิยามไว้: `TryParse<TEnum>` จัดการค่าเดียว และ `Parse<TEnum>` เก็บเฉพาะสมาชิกที่ถูกต้องจากรายการ validator ของ API (`AllowEnumFilterField<TEnum>` ใน `Athenex.Whimclean.Api.AspNetCore`) และ filter ฝั่ง persistence จึงเห็นตรงกันว่าชื่อใดถูกต้อง
-
-`WhereActive()` ใน `ActivatableQueryExtensions` กรอง `IQueryable<T>` หรือ `IEnumerable<T>` ของ entity ที่เป็น `IActivatable` ให้เหลือเฉพาะรายการที่ active
-
-extension `Map` ใน `OffsetPagedResultExtensions` แปลงรายการในหน้าโดยคงหมายเลขหน้า ขนาด และยอดรวมไว้ สำหรับเปลี่ยน projection ฝั่ง persistence ให้เป็นโมเดลตอบกลับ:
-
-```csharp
-using Athenex.Whimclean.Application.Pagination;
-
-OffsetPagedResult<OrderResponse> response = page.Map(order => new OrderResponse(order.Id));
-```
-
-## กำหนดผู้ใช้ปัจจุบันนอก request
-
-`ICurrentUserInitializer<TUserId>` ให้โค้ด bootstrap ตอนเริ่มระบบและ seeder ระบุผู้ใช้ที่การเขียนของตนจะถูกบันทึกเป็นผู้กระทำผ่าน `SetUserId` แพ็กเกจ ASP.NET Core implement มันพร้อมกับ `ICurrentUser<TUserId>` แบบ request-scoped (`RequestCurrentUser<TUserId>` ซึ่งลงทะเบียนโดย `AddLocalUserResolution<TUserId>`)
+`Athenex.Whimclean.Api.AspNetCore.Configuration` มี type ชื่อเดียวกันที่ส่งต่อมาที่นี่ ในหนึ่งไฟล์ให้ import namespace เดียว ไม่ใช่ทั้งสอง
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean

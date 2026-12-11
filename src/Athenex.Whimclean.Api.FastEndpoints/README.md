@@ -1,17 +1,26 @@
 # Athenex.Whimclean.Api.FastEndpoints
 
-[ภาษาไทย](README-TH.md)
+[ภาษาไทย](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.FastEndpoints/README-TH.md)
 
 FastEndpoints adapter for [`Athenex.Whimclean.Api.AspNetCore`](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.AspNetCore/README.md), the primary Whimclean API package. Install it in applications that write their endpoints with FastEndpoints.
 
 The adapter owns only what is specific to FastEndpoints:
 
-- FastEndpoints registration and endpoint discovery, including discovery of plain FluentValidation validators;
-- the FastEndpoints OpenAPI document;
-- rendering of FastEndpoints validation failures as the shared error body;
-- whole-value binding of `ListQueryRequest` filters.
+- FastEndpoints registration and endpoint discovery, including discovery of plain FluentValidation validators
+- the FastEndpoints OpenAPI document
+- rendering of FastEndpoints validation failures as the shared error body
+- whole-value binding of `ListQueryRequest` filters
 
-Everything else comes from the primary package and behaves identically in both styles: the error body and exception mappings, status-code responses, `Result` mapping, the `ListQueryRequest` contract and its validator, current-user resolution, health endpoints, rate limiting and validated options.
+Everything else comes from the primary package and behaves identically in both styles:
+
+- the error body and exception mappings
+- status-code responses
+- `Result` mapping
+- the `ListQueryRequest` contract and its validator
+- current-user resolution
+- health endpoints
+- rate limiting
+- validated options
 
 ## Contents
 
@@ -51,10 +60,10 @@ app.Run();
 
 With this setup:
 
-- every endpoint lives under `/api/v1`;
-- validators are discovered and run before the endpoint, and a failure answers 400 `Validation.Failed`;
-- every failure, from a thrown exception to an empty 404, answers with the shared error body described in [Error responses](#error-responses);
-- repeated `filters` query values of a `ListQueryRequest` are bound whole.
+- Every endpoint lives under `/api/v1`.
+- Validators are discovered and run before the endpoint. A failure answers 400 `Validation.Failed`.
+- Every failure, from a thrown exception to an empty 404, answers with the shared error body described in [Error responses](#error-responses).
+- Repeated `filters` query values of a `ListQueryRequest` are bound whole.
 
 ## Registration reference
 
@@ -90,9 +99,14 @@ builder.Services.AddFastEndpointsApi(document =>
 
 ### Discovery
 
-FastEndpoints pairs each request DTO with its validator at startup. The adapter enables `IncludeAbstractValidators`, so a validator may derive from FastEndpoints' `Validator<TRequest>` or directly from FluentValidation's `AbstractValidator<TRequest>`. This is what allows validators derived from the primary package's `ListQueryRequestValidator<TRequest>` to be discovered.
+FastEndpoints pairs each request DTO with its validator at startup. The adapter enables `IncludeAbstractValidators`, so a validator may derive from either of these:
 
-Because every `AbstractValidator<T>` descendant in the scanned assemblies is discovered, limit the scan when an assembly contains validators that are not request validators:
+- FastEndpoints' `Validator<TRequest>`
+- FluentValidation's `AbstractValidator<TRequest>`, directly
+
+This is what allows validators derived from the primary package's `ListQueryRequestValidator<TRequest>` to be discovered.
+
+Every `AbstractValidator<T>` descendant in the scanned assemblies is discovered. Limit the scan when an assembly contains validators that are not request validators:
 
 ```csharp
 builder.Services.AddFastEndpointsApi(
@@ -100,7 +114,7 @@ builder.Services.AddFastEndpointsApi(
     configureDiscovery: discovery => discovery.Assemblies = [typeof(Program).Assembly]);
 ```
 
-A validator that derives from `AbstractValidator<TRequest>` cannot use FastEndpoints' `Resolve<T>()`; inject dependencies through the constructor instead.
+A validator that derives from `AbstractValidator<TRequest>` cannot use FastEndpoints' `Resolve<T>()`. Inject dependencies through the constructor instead.
 
 ### Validation response
 
@@ -150,7 +164,11 @@ public sealed class ListTenantsEndpoint(ITenantQueries queries)
 
 The query-string parameters, validation rules and allow-list methods are documented in the primary package's [List endpoints](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.AspNetCore/README.md#list-endpoints) section.
 
-`UseFastEndpointsApi` registers `ListQueryBinding.KeepListQueryFiltersWhole`, which binds each repeated `filters` value as-is so that a comma-separated `in` value (`status:in:draft,published`) stays in one filter. Call it yourself only when configuring `UseFastEndpoints` directly.
+### Filter binding
+
+`UseFastEndpointsApi` registers `ListQueryBinding.KeepListQueryFiltersWhole`. It binds each repeated `filters` value as-is, so that a comma-separated `in` value (`status:in:draft,published`) stays in one filter.
+
+Call it yourself only when configuring `UseFastEndpoints` directly.
 
 ## Error responses
 
@@ -191,11 +209,22 @@ if (result.IsFailure)
 }
 ```
 
-`ErrorType` maps to status codes as in the primary package: `Validation` 400, `Unauthorized` 401, `Forbidden` 403, `NotFound` 404, `Conflict` 409, `Failure` 500.
+`ErrorType` maps to status codes as in the primary package:
+
+| `ErrorType` | HTTP |
+| --- | ---: |
+| `Validation` | 400 |
+| `Unauthorized` | 401 |
+| `Forbidden` | 403 |
+| `NotFound` | 404 |
+| `Conflict` | 409 |
+| `Failure` | 500 |
 
 ### Adding an exception mapping
 
-Register an `IApiExceptionMapper`; see [Adding an exception mapping](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.AspNetCore/README.md#adding-an-exception-mapping) in the primary package. Mappers are probed in registration order and the first match wins.
+Register an `IApiExceptionMapper`. See [Adding an exception mapping](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Api.AspNetCore/README.md#adding-an-exception-mapping) in the primary package.
+
+Mappers are probed in registration order. The first match wins.
 
 ---
 
