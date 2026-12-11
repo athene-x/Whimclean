@@ -1,4 +1,5 @@
 using Athenex.Whimclean.Application.Email;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -12,11 +13,44 @@ public static class DependencyInjection
 {
     /// <summary>
     /// Registers <see cref="SmtpEmailSender" /> as the
+    /// <see cref="IEmailSender" /> with options bound from
+    /// <paramref name="sectionName" /> of
+    /// <paramref name="configuration" /> and validated when the host
+    /// starts, so a missing setting stops the application from starting
+    /// instead of failing the first send. An existing
+    /// <see cref="IEmailSender" /> wins.
+    /// </summary>
+    /// <returns>The same collection, for chaining.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="configuration" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="sectionName" /> is <see langword="null" /> or
+    /// whitespace.
+    /// </exception>
+    public static IServiceCollection AddSmtpEmailSender(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        string sectionName = SmtpEmailOptions.SectionName)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sectionName);
+
+        services
+            .AddOptions<SmtpEmailOptions>()
+            .Bind(configuration.GetSection(sectionName))
+            .ValidateOnStart();
+
+        return services.AddSmtpEmailSender(configure: null);
+    }
+
+    /// <summary>
+    /// Registers <see cref="SmtpEmailSender" /> as the
     /// <see cref="IEmailSender" /> (via <c>TryAddScoped</c>, so an existing
     /// sender wins) with options from <paramref name="configure" />,
-    /// validated when first resolved. Bind the options from configuration
-    /// instead with <c>AddValidatedOptions&lt;SmtpEmailOptions&gt;</c> from
-    /// the ASP.NET Core package and call this without a delegate.
+    /// validated when first resolved. To bind the options from
+    /// configuration and validate them when the host starts, use the
+    /// overload that takes an <see cref="IConfiguration" />.
     /// </summary>
     /// <returns>The same collection, for chaining.</returns>
     public static IServiceCollection AddSmtpEmailSender(
