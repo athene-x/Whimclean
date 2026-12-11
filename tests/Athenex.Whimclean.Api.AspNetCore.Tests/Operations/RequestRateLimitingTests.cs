@@ -2,8 +2,10 @@ using System.Net;
 using System.Security.Claims;
 using Athenex.Whimclean.Api.AspNetCore.Operations;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Athenex.Whimclean.Api.AspNetCore.Tests.Operations;
 
@@ -38,7 +40,7 @@ public sealed class RequestRateLimitingTests
         services.AddRequestRateLimiting(configuration);
 
         Assert.Contains(services, descriptor =>
-            descriptor.ServiceType.FullName == "Microsoft.Extensions.Options.IConfigureOptions`1[[Microsoft.AspNetCore.RateLimiting.RateLimiterOptions, Microsoft.AspNetCore.RateLimiting, Version=10.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60]]");
+            descriptor.ServiceType == typeof(IConfigureOptions<RateLimiterOptions>));
     }
 
     [Fact]

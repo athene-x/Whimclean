@@ -2,7 +2,7 @@
 
 [ภาษาไทย](README-TH.md)
 
-Application-layer contracts and validated request models for .NET 10 clean-architecture applications.
+Application-layer contracts and validated request models for .NET 10 and .NET 11 clean-architecture applications.
 
 ## Install
 

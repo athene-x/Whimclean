@@ -1,7 +1,7 @@
 <Project>
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsTestProject Condition="$(MSBuildProjectName.EndsWith('.Tests'))">true</IsTestProject>
@@ -24,11 +24,12 @@
     <!-- Embed PDBs in the assemblies so debugging and SourceLink work
          without a separate .snupkg symbol package. -->
     <DebugType>embedded</DebugType>
+    <!-- Every pack is compared with the baseline release on nuget.org and
+         fails on a breaking API change. Keep the baseline at the latest
+         published minor release (x.y.0); a breaking change needs a new
+         major version and a new baseline. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <!-- 2.0 removes the Domain audit and soft-delete contracts on purpose
-         (see docs/upgrading-to-2.0.md). 2.0.0 is also the first release on
-         nuget.org, so from the first 2.x patch release set
-         PackageValidationBaselineVersion to 2.0.0. -->
+    <PackageValidationBaselineVersion>2.1.0</PackageValidationBaselineVersion>
 
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>

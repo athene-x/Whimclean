@@ -1,7 +1,10 @@
 <Project>
 
   <ItemGroup Condition="'$(IsTestProject)' != 'true' and Exists('$(MSBuildProjectDirectory)/README.md')">
-    <None Update="README.md" Pack="true" PackagePath="/" />
+    <!-- Include rather than Update: the pack of a multi-targeted project
+         runs without the default None items, so Update finds nothing. -->
+    <None Remove="README.md" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
 </Project>

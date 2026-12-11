@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Whimclean คือชุด building block สำหรับ .NET 10 สำหรับแอปพลิเคชันธุรกิจ: โมเดล domain ที่มี aggregate และ domain event; สัญญาในชั้น application สำหรับ query, pagination และอีเมล; persistence ด้วย EF Core แบบไม่ผูกกับ provider ที่ประทับ audit stamp และทำ soft delete ให้ พร้อม adapter สำหรับ PostgreSQL; multitenancy แบบเลือกใช้ได้; และ host แบบ ASP.NET Core Minimal API พร้อม adapter สำหรับ FastEndpoints
+Whimclean คือชุด building block สำหรับ .NET 10 และ .NET 11 สำหรับแอปพลิเคชันธุรกิจ: โมเดล domain ที่มี aggregate และ domain event; สัญญาในชั้น application สำหรับ query, pagination และอีเมล; persistence ด้วย EF Core แบบไม่ผูกกับ provider ที่ประทับ audit stamp และทำ soft delete ให้ พร้อม adapter สำหรับ PostgreSQL; multitenancy แบบเลือกใช้ได้; และ host แบบ ASP.NET Core Minimal API พร้อม adapter สำหรับ FastEndpoints
 
 การตัดสินใจสามข้อที่กำหนดรูปร่างของ library:
 

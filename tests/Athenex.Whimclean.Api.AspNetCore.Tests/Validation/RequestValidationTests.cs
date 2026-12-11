@@ -27,6 +27,7 @@ public sealed class RequestValidationTests
         Assert.Equal(StatusCodes.Status200OK, status);
         var echo = JsonSerializer.Deserialize<Echo>(body, JsonSerializerOptions.Web);
         Assert.NotNull(echo);
+        Assert.NotNull(echo.Filters);
         Assert.Equal(["status:in:a,b", "name:eq:x"], echo.Filters);
         Assert.Equal(2, echo.Page);
         Assert.Equal("-name", echo.Sort);

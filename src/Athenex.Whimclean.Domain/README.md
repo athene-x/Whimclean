@@ -2,7 +2,7 @@
 
 [ภาษาไทย](README-TH.md)
 
-Small, dependency-free domain building blocks for .NET 10 applications.
+Small, dependency-free domain building blocks for .NET 10 and .NET 11 applications.
 
 ## Install
 

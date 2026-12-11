@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-contract ของชั้น application และโมเดลคำขอที่ผ่านการตรวจสอบแล้ว สำหรับแอปพลิเคชัน clean architecture บน .NET 10
+contract ของชั้น application และโมเดลคำขอที่ผ่านการตรวจสอบแล้ว สำหรับแอปพลิเคชัน clean architecture บน .NET 10 และ .NET 11
 
 ## การติดตั้ง
 
