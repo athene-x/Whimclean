@@ -16,6 +16,7 @@
   <Folder Name="/extensions/auditing/">
     <Project Path="src/Athenex.Whimclean.Auditing/Athenex.Whimclean.Auditing.csproj" />
     <Project Path="src/Athenex.Whimclean.Auditing.AspNetCore/Athenex.Whimclean.Auditing.AspNetCore.csproj" />
+    <Project Path="src/Athenex.Whimclean.Auditing.EntityFrameworkCore/Athenex.Whimclean.Auditing.EntityFrameworkCore.csproj" />
   </Folder>
   <Folder Name="/extensions/integrations/">
     <Project Path="src/Athenex.Whimclean.Infrastructure.Email.Smtp/Athenex.Whimclean.Infrastructure.Email.Smtp.csproj" />
@@ -40,6 +41,7 @@
     <Project Path="tests/Athenex.Whimclean.Api.FastEndpoints.Tests/Athenex.Whimclean.Api.FastEndpoints.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Auditing.Tests/Athenex.Whimclean.Auditing.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Auditing.AspNetCore.Tests/Athenex.Whimclean.Auditing.AspNetCore.Tests.csproj" />
+    <Project Path="tests/Athenex.Whimclean.Auditing.EntityFrameworkCore.Tests/Athenex.Whimclean.Auditing.EntityFrameworkCore.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Infrastructure.Email.Smtp.Tests/Athenex.Whimclean.Infrastructure.Email.Smtp.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Identity.Keycloak.Tests/Athenex.Whimclean.Identity.Keycloak.Tests.csproj" />
   </Folder>

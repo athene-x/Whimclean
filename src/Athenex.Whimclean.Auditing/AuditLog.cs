@@ -7,7 +7,9 @@ namespace Athenex.Whimclean.Auditing;
 /// the declared maximum lengths so a hostile user agent or reason can
 /// never fail the write; <see cref="Changes" /> and
 /// <see cref="Metadata" /> hold JSON documents the application maps to a
-/// JSON column. The application owns the table mapping and migration.
+/// JSON column. The application owns the migration; the table mapping is
+/// its own or the one in
+/// <c>Athenex.Whimclean.Auditing.EntityFrameworkCore</c>.
 /// </summary>
 /// <typeparam name="TUserId">Type of the local user identifier.</typeparam>
 /// <typeparam name="TTenantId">Type of the tenant identifier.</typeparam>
