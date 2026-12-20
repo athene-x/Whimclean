@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Linq.Expressions;
 using Athenex.Whimclean.Application.Context;
 using Athenex.Whimclean.Infrastructure.Auditing;
@@ -5,6 +6,7 @@ using Athenex.Whimclean.Infrastructure.DomainEvents;
 using Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Persistence;
 using Athenex.Whimclean.Multitenancy;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Multitenancy.Persistence;
 
@@ -62,6 +64,7 @@ public abstract class MultiTenantDbContext<TUserId, TActor, TTenantId>(
     /// compiled tenant query filter can reference it — not intended as a
     /// consumer API.
     /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public bool HasCurrentTenant =>
         currentTenant.TryGetTenantId(out _);
 
@@ -71,6 +74,7 @@ public abstract class MultiTenantDbContext<TUserId, TActor, TTenantId>(
     /// reference it — not intended as a consumer API; the filter guards it
     /// with <see cref="HasCurrentTenant" />.
     /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public TTenantId CurrentTenantId =>
         currentTenant.TryGetTenantId(out var tenantId)
             ? tenantId
@@ -90,18 +94,26 @@ public abstract class MultiTenantDbContext<TUserId, TActor, TTenantId>(
     /// <summary>
     /// Sealed: rejects any pending change to an
     /// <see cref="IMultiTenant{TTenantId}" /> entity when no current
-    /// tenant is established, when the entity belongs to a different
-    /// tenant, or when its <c>TenantId</c> was modified — reassigning a
-    /// row to another tenant (including the current one) is never a valid
-    /// write. A no-op when no tenant-owned entities changed.
+    /// tenant is established or when the entity does not belong to the
+    /// current tenant. An added entity is checked by its <c>TenantId</c>;
+    /// a modified or deleted one by both the <c>TenantId</c> it was
+    /// loaded or attached with and its current one, so reassigning a row
+    /// to another tenant (including the current one) is never a valid
+    /// write, whatever the row's state. A no-op when no tenant-owned
+    /// entities changed.
     /// </summary>
+    /// <remarks>
+    /// The check reads the values held by the change tracker, not the
+    /// stored row: an entity attached with a forged <c>TenantId</c> is
+    /// judged by the value it was attached with.
+    /// </remarks>
     /// <exception cref="CurrentTenantRequiredException">
     /// Tenant-owned changes are pending but no current tenant is
     /// established.
     /// </exception>
     /// <exception cref="TenantAccessViolationException">
-    /// A changed entity's <c>TenantId</c> differs from the current
-    /// tenant's, or was modified.
+    /// A changed entity's <c>TenantId</c>, original or current, differs
+    /// from the current tenant's.
     /// </exception>
     protected sealed override void ValidateInfrastructureWrites()
     {
@@ -123,21 +135,31 @@ public abstract class MultiTenantDbContext<TUserId, TActor, TTenantId>(
             throw new CurrentTenantRequiredException();
         }
 
-        // Checking the current TenantId alone would let a row fetched
-        // past the tenant filter be captured by reassigning it to the
-        // current tenant, so a modified TenantId is rejected outright.
-        var invalidEntry = tenantEntries.FirstOrDefault(entry =>
-            !EqualityComparer<TTenantId>.Default.Equals(
-                entry.Entity.TenantId,
-                tenantId) ||
-            (entry.State == EntityState.Modified &&
-             entry.Property(nameof(IMultiTenant<TTenantId>.TenantId))
-                 .IsModified));
-
-        if (invalidEntry is not null)
+        if (tenantEntries.Any(entry => !BelongsToTenant(entry, tenantId)))
         {
             throw new TenantAccessViolationException();
         }
+    }
+
+    // Checking the current TenantId alone would let a row fetched past
+    // the tenant filter be captured (or deleted) by first reassigning it
+    // to the current tenant, so a row that already existed must also
+    // have been loaded or attached with the current tenant's id.
+    private static bool BelongsToTenant(
+        EntityEntry<IMultiTenant<TTenantId>> entry,
+        TTenantId tenantId)
+    {
+        var comparer = EqualityComparer<TTenantId>.Default;
+
+        if (!comparer.Equals(entry.Entity.TenantId, tenantId))
+        {
+            return false;
+        }
+
+        return entry.State == EntityState.Added ||
+            (entry.Property(nameof(IMultiTenant<TTenantId>.TenantId))
+                 .OriginalValue is TTenantId originalTenantId &&
+             comparer.Equals(originalTenantId, tenantId));
     }
 
     private void ApplyTenantQueryFilters(ModelBuilder modelBuilder)

@@ -224,9 +224,197 @@ public sealed class MultiTenantDbContextTests
         Assert.Contains("current tenant", exception.Message);
     }
 
+    [Fact]
+    public async Task SaveChangesAsync_UpdatesAndDeletesCurrentTenantRecords()
+    {
+        var databaseRoot = new InMemoryDatabaseRoot();
+        var tenantId = Guid.NewGuid();
+        var aggregate = new TenantAggregate(Guid.NewGuid(), tenantId);
+        var record = new PlainRecord(Guid.NewGuid(), tenantId);
+
+        await using (var seedContext = CreateContext(databaseRoot, tenantId))
+        {
+            seedContext.Aggregates.Add(aggregate);
+            seedContext.Records.Add(record);
+            await seedContext.SaveChangesAsync();
+        }
+
+        await using (var context = CreateContext(databaseRoot, tenantId))
+        {
+            var loaded = await context.Aggregates.SingleAsync();
+            loaded.Rename("renamed");
+            context.Records.Remove(await context.Records.SingleAsync());
+            await context.SaveChangesAsync();
+        }
+
+        await using var queryContext = CreateContext(databaseRoot, tenantId);
+
+        Assert.Equal("renamed", (await queryContext.Aggregates.SingleAsync()).Name);
+        Assert.Empty(await queryContext.Records.ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_RejectsModifyingAForeignRecord()
+    {
+        var (databaseRoot, _, tenantTwoId) = await SeedTenantOneAsync();
+        await using var context = CreateContext(databaseRoot, tenantTwoId);
+
+        var foreign = await context.Aggregates
+            .IgnoreQueryFilters([QueryFilterNames.Tenant])
+            .SingleAsync();
+        foreign.Rename("captured");
+
+        await Assert.ThrowsAsync<TenantAccessViolationException>(
+            () => context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_RejectsSoftDeletingAForeignRecord()
+    {
+        var (databaseRoot, _, tenantTwoId) = await SeedTenantOneAsync();
+        await using var context = CreateContext(databaseRoot, tenantTwoId);
+
+        context.Aggregates.Remove(await context.Aggregates
+            .IgnoreQueryFilters([QueryFilterNames.Tenant])
+            .SingleAsync());
+
+        await Assert.ThrowsAsync<TenantAccessViolationException>(
+            () => context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_RejectsHardDeletingAForeignRecordMovedIntoTheCurrentTenant()
+    {
+        var (databaseRoot, _, tenantTwoId) = await SeedTenantOneAsync();
+        await using var context = CreateContext(databaseRoot, tenantTwoId);
+
+        var foreign = await context.Aggregates
+            .IgnoreQueryFilters([QueryFilterNames.Tenant])
+            .SingleAsync();
+        foreign.MoveToTenant(tenantTwoId);
+        context.HardDelete(foreign);
+
+        await Assert.ThrowsAsync<TenantAccessViolationException>(
+            () => context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_RejectsDeletingAForeignRecordMovedIntoTheCurrentTenant()
+    {
+        var (databaseRoot, _, tenantTwoId) = await SeedTenantOneAsync();
+        await using var context = CreateContext(databaseRoot, tenantTwoId);
+
+        var foreign = await context.Records
+            .IgnoreQueryFilters([QueryFilterNames.Tenant])
+            .SingleAsync();
+        foreign.TenantId = tenantTwoId;
+        context.Records.Remove(foreign);
+
+        await Assert.ThrowsAsync<TenantAccessViolationException>(
+            () => context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_RejectsMovingARecordOutOfTheCurrentTenant()
+    {
+        var (databaseRoot, tenantOneId, _) = await SeedTenantOneAsync();
+        await using var context = CreateContext(databaseRoot, tenantOneId);
+
+        var record = await context.Aggregates.SingleAsync();
+        record.MoveToTenant(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<TenantAccessViolationException>(
+            () => context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_AcceptsADisconnectedUpdateInTheCurrentTenant()
+    {
+        var (databaseRoot, tenantOneId, _) = await SeedTenantOneAsync();
+        Guid recordId;
+
+        await using (var readContext = CreateContext(databaseRoot, tenantOneId))
+        {
+            recordId = (await readContext.Records.SingleAsync()).Id;
+        }
+
+        await using (var context = CreateContext(databaseRoot, tenantOneId))
+        {
+            // Update marks every property, TenantId included, as modified.
+            context.Records.Update(
+                new PlainRecord(recordId, tenantOneId) { Name = "updated" });
+            await context.SaveChangesAsync();
+        }
+
+        await using var queryContext = CreateContext(databaseRoot, tenantOneId);
+
+        Assert.Equal("updated", (await queryContext.Records.SingleAsync()).Name);
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_WithoutCurrentTenant_AcceptsNonTenantWrites()
+    {
+        await using var context = CreateContext(
+            new InMemoryDatabaseRoot(),
+            tenantId: null);
+
+        context.Settings.Add(new GlobalSetting { Id = Guid.NewGuid() });
+
+        Assert.Equal(1, await context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task QueryFilter_FollowsTheCurrentTenantAtQueryTime()
+    {
+        var (databaseRoot, tenantOneId, tenantTwoId) = await SeedTenantOneAsync();
+        var currentTenant = new FixedCurrentTenant(tenantOneId);
+        await using var context = CreateContext(databaseRoot, currentTenant);
+
+        var asTenantOne = await context.Aggregates.CountAsync();
+        currentTenant.TenantId = tenantTwoId;
+        var asTenantTwo = await context.Aggregates.CountAsync();
+        currentTenant.TenantId = null;
+        var withoutTenant = await context.Aggregates.CountAsync();
+
+        Assert.Equal(1, asTenantOne);
+        Assert.Equal(0, asTenantTwo);
+        Assert.Equal(0, withoutTenant);
+    }
+
+    [Fact]
+    public void QueryFilter_IsNotInstalledOnOwnedTypes()
+    {
+        using var context = CreateContext(new InMemoryDatabaseRoot(), Guid.NewGuid());
+
+        var owner = context.Model.FindEntityType(typeof(TenantAggregate))!;
+        var owned = context.Model.FindEntityType(typeof(TenantNote))!;
+
+        Assert.NotNull(owner.FindDeclaredQueryFilter(QueryFilterNames.Tenant));
+        Assert.Null(owned.FindDeclaredQueryFilter(QueryFilterNames.Tenant));
+    }
+
+    private static async Task<(InMemoryDatabaseRoot Root, Guid TenantOneId, Guid TenantTwoId)>
+        SeedTenantOneAsync()
+    {
+        var databaseRoot = new InMemoryDatabaseRoot();
+        var tenantOneId = Guid.NewGuid();
+
+        await using var seedContext = CreateContext(databaseRoot, tenantOneId);
+        seedContext.Aggregates.Add(new TenantAggregate(Guid.NewGuid(), tenantOneId));
+        seedContext.Records.Add(new PlainRecord(Guid.NewGuid(), tenantOneId));
+        await seedContext.SaveChangesAsync();
+
+        return (databaseRoot, tenantOneId, Guid.NewGuid());
+    }
+
     private static TestMultiTenantDbContext CreateContext(
         InMemoryDatabaseRoot databaseRoot,
-        Guid? tenantId)
+        Guid? tenantId) =>
+        CreateContext(databaseRoot, new FixedCurrentTenant(tenantId));
+
+    private static TestMultiTenantDbContext CreateContext(
+        InMemoryDatabaseRoot databaseRoot,
+        ICurrentTenant<Guid> currentTenant)
     {
         var options = new DbContextOptionsBuilder<TestMultiTenantDbContext>()
             .UseInMemoryDatabase("multi-tenant-tests", databaseRoot)
@@ -238,7 +426,7 @@ public sealed class MultiTenantDbContextTests
             new FixedCurrentUser(Guid.NewGuid()),
             new NullableAuditActorResolver<Guid>(),
             new NoOpDomainEventDispatcher(),
-            new FixedCurrentTenant(tenantId));
+            currentTenant);
     }
 
     private sealed class TestMultiTenantDbContext(
@@ -258,15 +446,22 @@ public sealed class MultiTenantDbContextTests
     {
         public DbSet<TenantAggregate> Aggregates => Set<TenantAggregate>();
 
+        public DbSet<PlainRecord> Records => Set<PlainRecord>();
+
+        public DbSet<GlobalSetting> Settings => Set<GlobalSetting>();
+
         protected override void ConfigureModel(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<TenantAggregate>(builder =>
             {
                 builder.HasKey(aggregate => aggregate.Id);
                 builder.Ignore(aggregate => aggregate.DomainEvents);
+                builder.OwnsOne(aggregate => aggregate.Note);
                 builder.HasAuditStamps();
                 builder.HasSoftDelete();
             });
+            modelBuilder.Entity<PlainRecord>();
+            modelBuilder.Entity<GlobalSetting>();
         }
     }
 
@@ -284,7 +479,34 @@ public sealed class MultiTenantDbContextTests
 
         public Guid TenantId { get; private set; }
 
+        public string? Name { get; private set; }
+
+        public TenantNote? Note { get; private set; }
+
         public void MoveToTenant(Guid tenantId) => TenantId = tenantId;
+
+        public void Rename(string name) => Name = name;
+    }
+
+    private sealed class TenantNote : IMultiTenant<Guid>
+    {
+        public Guid TenantId { get; set; }
+
+        public string? Text { get; set; }
+    }
+
+    private sealed class PlainRecord(Guid id, Guid tenantId) : IMultiTenant<Guid>
+    {
+        public Guid Id { get; init; } = id;
+
+        public Guid TenantId { get; set; } = tenantId;
+
+        public string? Name { get; set; }
+    }
+
+    private sealed class GlobalSetting
+    {
+        public Guid Id { get; init; }
     }
 
     private sealed class FixedCurrentUser(Guid userId) : ICurrentUser<Guid>
@@ -299,9 +521,11 @@ public sealed class MultiTenantDbContextTests
     private sealed class FixedCurrentTenant(Guid? tenantId)
         : ICurrentTenant<Guid>
     {
+        public Guid? TenantId { get; set; } = tenantId;
+
         public bool TryGetTenantId(out Guid resolvedTenantId)
         {
-            if (tenantId is Guid value)
+            if (TenantId is Guid value)
             {
                 resolvedTenantId = value;
                 return true;

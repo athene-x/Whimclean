@@ -93,13 +93,23 @@ services.AddEntityFrameworkCoreUnitOfWork<ApplicationDbContext>((_, options) =>
 
 - record ที่ tenant เป็นเจ้าของซึ่งเพิ่ม แก้ไข หรือลบ ต้องมี tenant ปัจจุบัน มิฉะนั้นการบันทึกจะ throw `CurrentTenantRequiredException`
 - ระบบไม่ตรวจการบันทึกที่ไม่แตะ entity ที่ tenant เป็นเจ้าของ
-- record ที่ `TenantId` ต่างจาก tenant ปัจจุบันทำให้เกิด `TenantAccessViolationException` record ที่มีการแก้ `TenantId` ก็เช่นกัน ไม่ว่าในทิศทางใด
+- record ที่เพิ่มใหม่ซึ่ง `TenantId` ต่างจาก tenant ปัจจุบันทำให้เกิด `TenantAccessViolationException`
+- record ที่แก้ไขหรือลบต้องตรงกับ tenant ปัจจุบันทั้งสองค่า คือ `TenantId` ตอนที่โหลดหรือ attach เข้ามา และ `TenantId` ปัจจุบัน record ที่ถูกย้ายเข้าหรือออกจาก tenant ปัจจุบันจึงไม่ผ่าน แม้จะสั่งลบต่อก็ตาม
 - การย้าย record ไปยัง tenant อื่นไม่ใช่การเขียนที่ถูกต้องในทุกกรณี
+- การอัปเดตแบบ disconnected (`Update(entity)`) ผ่านเมื่อทั้งสองค่าตรงกับ tenant ปัจจุบัน
+- การตรวจอ่านค่าที่ change tracker ถืออยู่ ไม่ได้อ่านแถวในฐานข้อมูล
 - context ตรวจ `TenantId` แต่ไม่กำหนดหรือเขียนทับค่านี้เลย
 
 **พฤติกรรมที่สืบทอด**
 
 - audit stamp, การบังคับให้มีผู้ใช้ปัจจุบัน, soft delete (`HasAuditStamps()` และ `HasSoftDelete()` ใน `ConfigureModel`), การแปลง concurrency exception และพฤติกรรมของ domain event ยังสืบทอดมาจาก `AuditableDbContext`
+
+## สิ่งที่ไม่ถูกตรวจ
+
+- `ExecuteUpdate` และ `ExecuteDelete` ใส่ query filter ของ tenant ใน `WHERE` จึงไม่เปลี่ยนอะไรเลยเมื่อไม่มี tenant ปัจจุบัน แต่ข้ามการตรวจการเขียน `ExecuteUpdate` จึงตั้ง `TenantId` ได้ และถ้าปิด filter ของ tenant จะกระทบทุก tenant
+- `ExecuteSql` และ `SqlQuery` กับ type ที่ไม่ได้ map ไม่ใส่ filter ส่วน `FromSql` บน `DbSet` ยังคง filter ไว้
+- ระบบไม่ตรวจ cascade ฝั่งฐานข้อมูล (`ON DELETE CASCADE`) และ foreign key ที่ชี้ไปยังแถวของ tenant อื่น
+- entity type ที่ไม่ได้ implement `IMultiTenant<TTenantId>` ไม่ได้ทั้ง filter และการตรวจการเขียน แม้ parent จะ implement ก็ตาม ให้ implement interface นี้บนทุก entity type ที่เก็บข้อมูลของ tenant
 
 ## query สำหรับงานดูแลระบบ
 
@@ -107,7 +117,7 @@ query สำหรับงานดูแลระบบที่ได้ร�
 
 ```csharp
 var acrossTenants = dbContext.Orders
-    .IgnoreQueryFilters(["TenantFilter"]);
+    .IgnoreQueryFilters([QueryFilterNames.Tenant]);
 ```
 
 - การปิด filter ไม่ใช่การอนุญาต ให้เก็บการทำงานข้าม tenant ไว้หลัง use case และ policy สำหรับผู้ดูแลระบบที่แยกต่างหาก
