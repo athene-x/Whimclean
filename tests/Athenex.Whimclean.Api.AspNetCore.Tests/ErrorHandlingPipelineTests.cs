@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -78,9 +79,49 @@ public sealed class ErrorHandlingPipelineTests
         Assert.Equal("Server.UnexpectedError", Assert.IsType<ApiErrorResponse>(error).Code);
     }
 
-    private static async Task<RunningHost> StartAsync(Action<WebApplication> configure)
+    [Fact]
+    public async Task MalformedJsonBody_InDevelopment_AnswersBadRequest()
     {
-        var builder = WebApplication.CreateBuilder();
+        await using var host = await StartAsync(
+            app =>
+            {
+                app.UseApiErrorHandling();
+                app.UseMinimalApi(openApiRoutePattern: null);
+                app.MapPost("orders", (CreateOrder order) => order.Name);
+            },
+            Environments.Development);
+
+        using var content = new StringContent("{", System.Text.Encoding.UTF8, "application/json");
+        var response = await host.Client.PostAsync("orders", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
+        Assert.Equal("Request.Invalid", Assert.IsType<ApiErrorResponse>(error).Code);
+    }
+
+    [Fact]
+    public async Task WrongContentType_AnswersUnsupportedMediaTypeWithTheErrorBody()
+    {
+        await using var host = await StartAsync(app =>
+        {
+            app.UseApiErrorHandling();
+            app.UseMinimalApi(openApiRoutePattern: null);
+            app.MapPost("orders", (CreateOrder order) => order.Name);
+        });
+
+        using var content = new StringContent("name=a", System.Text.Encoding.UTF8, "text/plain");
+        var response = await host.Client.PostAsync("orders", content);
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
+        Assert.Equal("Request.UnsupportedMediaType", Assert.IsType<ApiErrorResponse>(error).Code);
+    }
+
+    private static async Task<RunningHost> StartAsync(
+        Action<WebApplication> configure,
+        string environment = "Production")
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         builder.Services.AddMinimalApi();
@@ -102,6 +143,8 @@ public sealed class ErrorHandlingPipelineTests
 
         return new RunningHost(app, new HttpClient { BaseAddress = new Uri(address) });
     }
+
+    private sealed record CreateOrder(string Name);
 
     private sealed class RunningHost(WebApplication app, HttpClient client) : IAsyncDisposable
     {

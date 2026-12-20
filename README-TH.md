@@ -850,7 +850,8 @@ exception ที่ขอบเขต infrastructure, ความล้มเ�
 | response 400 ที่ว่างเปล่า | 400 | `Request.Invalid` |
 | response 401 ที่ว่างเปล่า | 401 | `Authentication.Unauthorized` |
 | response 403 ที่ว่างเปล่า | 403 | `Authorization.Forbidden` |
-| response 404 ที่ว่างเปล่า | 404 | `Resource.NotFound` |
+| response 405, 413, 415 หรือ 429 ที่ว่างเปล่า | ตามเดิม | `Request.MethodNotAllowed`, `Request.TooLarge`, `Request.UnsupportedMediaType`, `Request.RateLimited` |
+| `BadHttpRequestException` (body ผิดรูปแบบ) | status code ของ exception | รหัสของ status นั้น หรือ `Request.Invalid` |
 | exception ที่ไม่คาดคิด | 500 | `Server.UnexpectedError` |
 
 `Api.AspNetCore.Multitenancy` เพิ่ม `CurrentTenantRequiredException` → 403 `Tenancy.CurrentTenantRequired` และ `TenantAccessViolationException` → 403 `Tenancy.AccessDenied` โดยไม่ผูกแพ็กเกจ API พื้นฐานเข้ากับ multitenancy รายละเอียดของ exception ที่ไม่คาดคิดถูก log ไว้ ไม่ส่งกลับให้ client

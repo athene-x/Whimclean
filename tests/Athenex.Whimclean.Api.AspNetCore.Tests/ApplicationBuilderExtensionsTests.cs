@@ -42,6 +42,10 @@ public sealed class ApplicationBuilderExtensionsTests
     [InlineData(StatusCodes.Status401Unauthorized, "Authentication.Unauthorized")]
     [InlineData(StatusCodes.Status403Forbidden, "Authorization.Forbidden")]
     [InlineData(StatusCodes.Status404NotFound, "Resource.NotFound")]
+    [InlineData(StatusCodes.Status405MethodNotAllowed, "Request.MethodNotAllowed")]
+    [InlineData(StatusCodes.Status413PayloadTooLarge, "Request.TooLarge")]
+    [InlineData(StatusCodes.Status415UnsupportedMediaType, "Request.UnsupportedMediaType")]
+    [InlineData(StatusCodes.Status429TooManyRequests, "Request.RateLimited")]
     public async Task UseApiErrorHandling_GivesEmptyErrorResponsesABody(int statusCode, string expectedCode)
     {
         var builder = WebApplication.CreateBuilder();

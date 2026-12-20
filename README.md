@@ -852,6 +852,8 @@ Infrastructure boundary exceptions, validation failures and empty authorization 
 | Empty 401 response | 401 | `Authentication.Unauthorized` |
 | Empty 403 response | 403 | `Authorization.Forbidden` |
 | Empty 404 response | 404 | `Resource.NotFound` |
+| Empty 405, 413, 415 or 429 response | same | `Request.MethodNotAllowed`, `Request.TooLarge`, `Request.UnsupportedMediaType`, `Request.RateLimited` |
+| `BadHttpRequestException` (malformed body) | its status code | the code of that status, or `Request.Invalid` |
 | Unexpected exception | 500 | `Server.UnexpectedError` |
 
 `Api.AspNetCore.Multitenancy` adds `CurrentTenantRequiredException` → 403 `Tenancy.CurrentTenantRequired` and `TenantAccessViolationException` → 403 `Tenancy.AccessDenied` without coupling the base API packages to multitenancy. Unexpected exception details are logged, never returned to clients.

@@ -60,9 +60,9 @@ public static class ApplicationBuilderExtensions
 
     /// <summary>
     /// Adds exception handling (backed by <see cref="ApiExceptionHandler"/>)
-    /// and status-code pages that give 400, 401, 403, and 404 responses
-    /// that ended without a body a consistent <see cref="ApiErrorResponse"/>
-    /// JSON body. Requires the services added by
+    /// and status-code pages that give 400, 401, 403, 404, 405, 413, 415,
+    /// and 429 responses that ended without a body a consistent
+    /// <see cref="ApiErrorResponse"/> JSON body. Requires the services added by
     /// <see cref="DependencyInjection.AddApiErrorHandling"/>.
     /// </summary>
     /// <remarks>
@@ -95,22 +95,7 @@ public static class ApplicationBuilderExtensions
         app.UseStatusCodePages(async statusCodeContext =>
         {
             var response = statusCodeContext.HttpContext.Response;
-            var error = response.StatusCode switch
-            {
-                StatusCodes.Status400BadRequest => new ApiErrorResponse(
-                    "Request.Invalid",
-                    "The request is invalid."),
-                StatusCodes.Status401Unauthorized => new ApiErrorResponse(
-                    "Authentication.Unauthorized",
-                    "Authentication is required to access this resource."),
-                StatusCodes.Status403Forbidden => new ApiErrorResponse(
-                    "Authorization.Forbidden",
-                    "You are not allowed to access this resource."),
-                StatusCodes.Status404NotFound => new ApiErrorResponse(
-                    "Resource.NotFound",
-                    "The requested resource was not found."),
-                _ => null
-            };
+            var error = StatusCodeErrors.For(response.StatusCode);
 
             if (error is not null)
             {

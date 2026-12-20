@@ -75,7 +75,7 @@ app.Run();
 | `AddApiValidatorsFromAssemblyContaining<T>(lifetime)` | `IServiceCollection` | เหมือนข้างต้น สำหรับ assembly ที่มี `T` |
 | `AddApiErrorHandling()` | `IServiceCollection` | เฉพาะการจัดการ error: สายของ `IApiExceptionMapper`, `ApiExceptionHandler` และการรองรับ ProblemDetails |
 | `UseMinimalApi(openApiRoutePattern)` | `WebApplication` | `UseApiErrorHandling` (ถ้ายังไม่ได้เรียก) บวก endpoint ของ OpenAPI ส่ง `null` เพื่อไม่ map เอกสาร |
-| `UseApiErrorHandling()` | `IApplicationBuilder` | การจัดการ exception และ body สำหรับ response 400, 401, 403 และ 404 ที่จบโดยไม่มี body ให้เรียกก่อน authentication และเฉพาะการเรียกครั้งแรกเท่านั้นที่เพิ่ม middleware |
+| `UseApiErrorHandling()` | `IApplicationBuilder` | การจัดการ exception และ body สำหรับ response 400, 401, 403, 404, 405, 413, 415 และ 429 ที่จบโดยไม่มี body ให้เรียกก่อน authentication และเฉพาะการเรียกครั้งแรกเท่านั้นที่เพิ่ม middleware |
 | `MapApiGroup(routePrefix)` | `IEndpointRouteBuilder` | สร้าง route group (ค่าเริ่มต้น `api/v1`) พร้อมการตรวจสอบ request |
 | `WithRequestValidation()` | endpoint หรือ group | ใส่การตรวจสอบ request ให้ endpoint ที่ map นอก group |
 
@@ -347,6 +347,11 @@ public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembers
 | response จบด้วย 401 โดยไม่มี body | 401 | `Authentication.Unauthorized` |
 | response จบด้วย 403 โดยไม่มี body | 403 | `Authorization.Forbidden` |
 | response จบด้วย 404 โดยไม่มี body | 404 | `Resource.NotFound` |
+| response จบด้วย 405 โดยไม่มี body (route มีอยู่แต่สำหรับ method อื่น) | 405 | `Request.MethodNotAllowed` |
+| response จบด้วย 413 โดยไม่มี body (body เกินขนาดที่ server กำหนด) | 413 | `Request.TooLarge` |
+| response จบด้วย 415 โดยไม่มี body (endpoint ไม่รับ content type นี้) | 415 | `Request.UnsupportedMediaType` |
+| response จบด้วย 429 โดยไม่มี body (rate limiter ปฏิเสธ request) | 429 | `Request.RateLimited` |
+| `BadHttpRequestException` เช่น JSON body ผิดรูปแบบเมื่อเปิด `RouteHandlerOptions.ThrowOnBadRequest` (ค่าเริ่มต้นใน Development) | status code ของ exception | รหัสของ status นั้นตามตารางนี้ หรือ `Request.Invalid` |
 | exception อื่นใด | 500 | `Server.UnexpectedError` |
 
 - ระบบบันทึกรายละเอียดของ exception ที่ไม่คาดคิดลง log และไม่ส่งกลับให้ client ไม่ว่ากรณีใด

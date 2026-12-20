@@ -75,7 +75,7 @@ With this setup:
 | `AddApiValidatorsFromAssemblyContaining<T>(lifetime)` | `IServiceCollection` | Same, for the assembly that contains `T`. |
 | `AddApiErrorHandling()` | `IServiceCollection` | The error handling alone: the `IApiExceptionMapper` chain, the `ApiExceptionHandler` and ProblemDetails support. |
 | `UseMinimalApi(openApiRoutePattern)` | `WebApplication` | `UseApiErrorHandling` (when not called yet) plus the OpenAPI endpoint. Pass `null` to leave the document unmapped. |
-| `UseApiErrorHandling()` | `IApplicationBuilder` | Exception handling and bodies for 400, 401, 403 and 404 responses that end without one. Call it before authentication. Only the first call adds the middleware. |
+| `UseApiErrorHandling()` | `IApplicationBuilder` | Exception handling and bodies for 400, 401, 403, 404, 405, 413, 415 and 429 responses that end without one. Call it before authentication. Only the first call adds the middleware. |
 | `MapApiGroup(routePrefix)` | `IEndpointRouteBuilder` | Creates the route group (default `api/v1`) with request validation applied. |
 | `WithRequestValidation()` | endpoint or group | Applies request validation to endpoints mapped outside the group. |
 
@@ -347,6 +347,11 @@ Every failure response uses the same body:
 | Response ended with 401 and no body | 401 | `Authentication.Unauthorized` |
 | Response ended with 403 and no body | 403 | `Authorization.Forbidden` |
 | Response ended with 404 and no body | 404 | `Resource.NotFound` |
+| Response ended with 405 and no body (the route exists for another method) | 405 | `Request.MethodNotAllowed` |
+| Response ended with 413 and no body (the body is over the server's size limit) | 413 | `Request.TooLarge` |
+| Response ended with 415 and no body (the endpoint does not accept the content type) | 415 | `Request.UnsupportedMediaType` |
+| Response ended with 429 and no body (the rate limiter rejected the request) | 429 | `Request.RateLimited` |
+| `BadHttpRequestException`, such as a malformed JSON body when `RouteHandlerOptions.ThrowOnBadRequest` is on (the Development default) | its status code | the code of that status above, or `Request.Invalid` |
 | Any other exception | 500 | `Server.UnexpectedError` |
 
 - Unexpected exception details are logged and never returned to the client.

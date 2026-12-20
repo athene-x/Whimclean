@@ -22,6 +22,21 @@ public sealed class ApiExceptionHandlerTests
                 new InvalidOperationException()),
             StatusCodes.Status409Conflict,
             "Persistence.ConcurrentUpdate"
+        },
+        {
+            new BadHttpRequestException("Malformed JSON."),
+            StatusCodes.Status400BadRequest,
+            "Request.Invalid"
+        },
+        {
+            new BadHttpRequestException("Too large.", StatusCodes.Status413PayloadTooLarge),
+            StatusCodes.Status413PayloadTooLarge,
+            "Request.TooLarge"
+        },
+        {
+            new BadHttpRequestException("Timed out.", StatusCodes.Status408RequestTimeout),
+            StatusCodes.Status408RequestTimeout,
+            "Request.Invalid"
         }
     };
 
