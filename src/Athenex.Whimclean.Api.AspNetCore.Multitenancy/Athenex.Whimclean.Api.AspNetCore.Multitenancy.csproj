@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean ASP.NET Core Multitenancy</Title>
     <Description>Framework-neutral ASP.NET Core multitenancy integration with requested-tenant resolution, membership authorization, authorized tenant context, and API error mapping; works with FastEndpoints or Minimal APIs.</Description>
     <PackageTags>aspnetcore;multitenancy;tenant;authorization;middleware</PackageTags>
-    <PackageReleaseNotes>2.2.0: adds a net11.0 build alongside net10.0; no API changes.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: ICurrentTenant falls back to an AmbientCurrentTenant.Begin scope when the request established no tenant, so a background service in the API host can scope its work to a tenant; a tenant verified by the TenantMember policy always takes precedence and IRequestedTenant never falls back. A default tenant id such as Guid.Empty in X-Tenant-Id, or from a custom resolver, now resolves no tenant, so TenantMember answers 403 instead of checking membership of an empty id. Calling AddAspNetCoreMultitenancy twice no longer registers the membership handler twice. Call app.UseApiErrorHandling() before authentication so a 403 from the TenantMember policy gets the error body.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

@@ -21,6 +21,9 @@ public static class DependencyInjection
     /// the <see cref="TenantApiExceptionMapper"/> (added via
     /// <c>TryAddEnumerable</c> alongside other mappers), and an
     /// authorization policy requiring an authenticated tenant member.
+    /// Calling it again adds no second handler or tenant context; the
+    /// tenant context replaces an <see cref="ICurrentTenant{TTenantId}"/>
+    /// registered before it.
     /// Complete the setup with
     /// <see cref="ApplicationBuilderExtensions.UseTenantResolution{TTenantId}"/>
     /// and a resolver such as
@@ -50,14 +53,20 @@ public static class DependencyInjection
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(policyName);
 
-        services.AddScoped<TenantContext<TTenantId>>();
-        services.AddScoped<IRequestedTenant<TTenantId>>(serviceProvider =>
+        services.TryAddScoped<TenantContext<TTenantId>>();
+        services.TryAddScoped<IRequestedTenant<TTenantId>>(serviceProvider =>
             serviceProvider.GetRequiredService<TenantContext<TTenantId>>());
-        services.AddScoped<ICurrentTenant<TTenantId>>(serviceProvider =>
-            serviceProvider.GetRequiredService<TenantContext<TTenantId>>());
-        services.AddScoped<
-            IAuthorizationHandler,
-            TenantMemberAuthorizationHandler<TUserId, TTenantId>>();
+
+        // Replaces rather than tries: the request's tenant context must be
+        // the current tenant of the API host, even when an
+        // AmbientCurrentTenant was registered first. It falls back to the
+        // ambient scope itself.
+        services.Replace(ServiceDescriptor.Scoped<ICurrentTenant<TTenantId>>(serviceProvider =>
+            serviceProvider.GetRequiredService<TenantContext<TTenantId>>()));
+        services.TryAddEnumerable(
+            ServiceDescriptor.Scoped<
+                IAuthorizationHandler,
+                TenantMemberAuthorizationHandler<TUserId, TTenantId>>());
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<
                 IApiExceptionMapper,

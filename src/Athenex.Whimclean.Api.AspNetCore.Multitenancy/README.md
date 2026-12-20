@@ -74,6 +74,8 @@ The first generic argument is the current-user ID type. The second is the tenant
 - the membership authorization handler
 - tenant exception mappings for the standard API error shape
 
+A second call adds nothing twice. The tenant context replaces an `ICurrentTenant<TTenantId>` registered before it.
+
 The policy name can be changed through the `policyName` parameter. `MultitenancyPolicies.TenantMember` holds the default.
 
 Outside a request, or before the policy has run, `ICurrentTenant<TTenantId>` falls back to an `AmbientCurrentTenant<TTenantId>.Begin` scope. A background service in the API host can therefore scope its work to a tenant with `Begin`. A tenant established by the policy always takes precedence, and `IRequestedTenant<TTenantId>` never falls back.

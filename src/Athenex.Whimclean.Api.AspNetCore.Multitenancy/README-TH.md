@@ -74,6 +74,8 @@ generic argument ตัวแรกคือชนิด ID ของ current us
 - authorization handler สำหรับ membership
 - การ map exception ของ tenant ให้เป็นรูปแบบ error มาตรฐานของ API
 
+การเรียกครั้งที่สองไม่ลงทะเบียนอะไรซ้ำ และ tenant context จะแทนที่ `ICurrentTenant<TTenantId>` ที่ลงทะเบียนไว้ก่อน
+
 เปลี่ยนชื่อ policy ได้ผ่านพารามิเตอร์ `policyName` ส่วน `MultitenancyPolicies.TenantMember` เก็บค่าเริ่มต้น
 
 เมื่ออยู่นอก request หรือก่อนที่ policy จะทำงาน `ICurrentTenant<TTenantId>` จะ fall back ไปใช้ scope ของ `AmbientCurrentTenant<TTenantId>.Begin` background service ใน API host จึงจำกัดงานให้อยู่ใน tenant ด้วย `Begin` ได้ tenant ที่ policy กำหนดแล้วมาก่อนเสมอ และ `IRequestedTenant<TTenantId>` ไม่ fall back

@@ -104,3 +104,25 @@ public sealed class TenantContextTests
             Task.FromResult(true);
     }
 }
+
+public sealed class RegistrationTests
+{
+    [Fact]
+    public void AddAspNetCoreMultitenancy_CalledTwice_RegistersOneHandlerAndOneCurrentTenant()
+    {
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions
+            .AddScoped<ICurrentTenant<Guid>, AmbientCurrentTenant<Guid>>(services);
+
+        services.AddAspNetCoreMultitenancy<Guid, Guid>();
+        services.AddAspNetCoreMultitenancy<Guid, Guid>();
+
+        Assert.Single(services, descriptor =>
+            descriptor.ServiceType == typeof(IAuthorizationHandler) &&
+            descriptor.ImplementationType == typeof(TenantMemberAuthorizationHandler<Guid, Guid>));
+        var currentTenant = Assert.Single(services, descriptor => descriptor.ServiceType == typeof(ICurrentTenant<Guid>));
+        Assert.NotNull(currentTenant.ImplementationFactory);
+        Assert.Single(services, descriptor => descriptor.ServiceType == typeof(TenantContext<Guid>));
+        Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IRequestedTenant<Guid>));
+    }
+}

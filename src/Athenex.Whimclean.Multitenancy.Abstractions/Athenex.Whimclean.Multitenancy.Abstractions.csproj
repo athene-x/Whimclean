@@ -8,7 +8,7 @@
     <Title>Athenex Whimclean Multitenancy Abstractions</Title>
     <Description>Dependency-free multitenancy contracts for tenant-owned models, requested and authorized tenant context, and tenant access validation.</Description>
     <PackageTags>multitenancy;tenant;abstractions;clean-architecture</PackageTags>
-    <PackageReleaseNotes>2.3.0: AmbientCurrentTenant.Begin throws ArgumentException for a default tenant id such as Guid.Empty; disposing an AmbientCurrentTenant scope twice no longer overrides a later scope; docs state the async-flow limits of AmbientCurrentTenant, that Begin has no effect inside an API host that resolves tenants from HTTP, and every case that throws TenantAccessViolationException; no API changes.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: AmbientCurrentTenant.Begin throws ArgumentException for a default tenant id such as Guid.Empty; disposing an AmbientCurrentTenant scope twice no longer overrides a later scope; docs state the async-flow limits of AmbientCurrentTenant, that Begin applies inside an API host through Athenex.Whimclean.Api.AspNetCore.Multitenancy 2.3.0 or later, and every case that throws TenantAccessViolationException; no API changes.</PackageReleaseNotes>
   </PropertyGroup>
 
 </Project>
