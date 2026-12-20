@@ -105,6 +105,14 @@ public sealed class TenantRenamedAuditHandler(IAuditChangeCollector collector)
 
 Values the descriptor already names win over the collector's.
 
+Each audited command collects into a frame of its own in the default `AuditChangeCollector`. An entry holds only what was reported while its command ran:
+
+- Several audited commands sent in one scope, such as a worker that processes a batch, each get their own changes.
+- An audited command sent from a domain event handler is recorded with its own changes, and the command that raised the event keeps the rest.
+- A value set before the command was sent, outside any audited command, is not picked up.
+
+A custom `IAuditChangeCollector` has to keep commands apart itself.
+
 ## Implement the writer
 
 With EF Core, `Athenex.Whimclean.Auditing.EntityFrameworkCore` supplies the writer and the table mapping. Call `AddEntityFrameworkCoreAuditLog<Guid, Guid>(options => ...)` and skip this section.

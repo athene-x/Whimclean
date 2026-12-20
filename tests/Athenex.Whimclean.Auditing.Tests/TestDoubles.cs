@@ -74,3 +74,22 @@ internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
 {
     public override DateTimeOffset GetUtcNow() => now;
 }
+
+internal sealed class SnapshotRecorder(IAuditChangeCollector changes) : IAuditLogRecorder
+{
+    public List<(string Action, string[] Fields, string? EntityReference)> Records { get; } = [];
+
+    public ValueTask RecordAsync(
+        AuditDescriptor descriptor,
+        AuditResult result,
+        string? errorCode,
+        string? createdId,
+        CancellationToken cancellationToken = default)
+    {
+        Records.Add((
+            descriptor.Action,
+            changes.Changes.Select(change => change.Field).ToArray(),
+            changes.EntityReference));
+        return ValueTask.CompletedTask;
+    }
+}

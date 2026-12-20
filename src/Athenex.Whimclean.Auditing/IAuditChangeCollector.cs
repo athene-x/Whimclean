@@ -1,9 +1,12 @@
 namespace Athenex.Whimclean.Auditing;
 
 /// <summary>
-/// Scoped per command. Domain event handlers add the field changes, the
+/// Registered per scope. Domain event handlers add the field changes, the
 /// entity reference and the tenant they know about; the audit behavior
-/// reads them after the command commits.
+/// reads them after the command commits. The default
+/// <see cref="AuditChangeCollector" /> keeps what each audited command
+/// reports apart from other commands in the same scope; a custom
+/// implementation is responsible for that itself.
 /// </summary>
 public interface IAuditChangeCollector
 {

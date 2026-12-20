@@ -14,11 +14,39 @@ namespace Athenex.Whimclean.Auditing;
 /// </summary>
 /// <typeparam name="TMessage">Command being handled.</typeparam>
 /// <typeparam name="TResponse">Handler response type.</typeparam>
-public sealed class AuditCommandBehavior<TMessage, TResponse>(IAuditLogRecorder recorder)
+public sealed class AuditCommandBehavior<TMessage, TResponse>
     : IPipelineBehavior<TMessage, TResponse>
     where TMessage : IAuditedCommand, ICommand<TResponse>
 {
     private static readonly Func<TResponse, string?> CreatedId = BuildCreatedIdAccessor();
+
+    private readonly IAuditLogRecorder _recorder;
+    private readonly AuditChangeCollector? _changes;
+
+    /// <summary>
+    /// Creates the behavior without a change collector: entries are
+    /// recorded, but changes reported by earlier commands in the same
+    /// scope are not kept apart.
+    /// </summary>
+    public AuditCommandBehavior(IAuditLogRecorder recorder)
+    {
+        ArgumentNullException.ThrowIfNull(recorder);
+
+        _recorder = recorder;
+    }
+
+    /// <summary>
+    /// Creates the behavior. When <paramref name="changes" /> is the
+    /// default <see cref="AuditChangeCollector" />, each command collects
+    /// its changes in a frame of its own.
+    /// </summary>
+    public AuditCommandBehavior(IAuditLogRecorder recorder, IAuditChangeCollector changes)
+        : this(recorder)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+
+        _changes = changes as AuditChangeCollector;
+    }
 
     /// <summary>
     /// Runs the rest of the pipeline, then writes the entry. The write
@@ -30,6 +58,7 @@ public sealed class AuditCommandBehavior<TMessage, TResponse>(IAuditLogRecorder 
         CancellationToken cancellationToken)
     {
         var descriptor = message.Describe();
+        using var frame = _changes?.BeginCommand();
         TResponse response;
 
         try
@@ -38,7 +67,7 @@ public sealed class AuditCommandBehavior<TMessage, TResponse>(IAuditLogRecorder 
         }
         catch (Exception exception)
         {
-            await recorder.RecordAsync(
+            await _recorder.RecordAsync(
                 descriptor,
                 AuditResult.Failed,
                 exception.GetType().Name,
@@ -49,7 +78,7 @@ public sealed class AuditCommandBehavior<TMessage, TResponse>(IAuditLogRecorder 
 
         if (response is Result { IsFailure: true } failure)
         {
-            await recorder.RecordAsync(
+            await _recorder.RecordAsync(
                 descriptor,
                 AuditResult.Failed,
                 failure.Error.Code,
@@ -58,7 +87,7 @@ public sealed class AuditCommandBehavior<TMessage, TResponse>(IAuditLogRecorder 
         }
         else
         {
-            await recorder.RecordAsync(
+            await _recorder.RecordAsync(
                 descriptor,
                 AuditResult.Success,
                 errorCode: null,

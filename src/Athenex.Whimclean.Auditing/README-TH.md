@@ -105,6 +105,14 @@ public sealed class TenantRenamedAuditHandler(IAuditChangeCollector collector)
 
 ค่าที่ descriptor ระบุไว้แล้วมีผลเหนือค่าจาก collector
 
+ใน `AuditChangeCollector` ตัวเริ่มต้น audited command แต่ละตัวเก็บค่าในกรอบของตัวเอง รายการหนึ่งจึงมีเฉพาะสิ่งที่รายงานระหว่างที่ command ของมันทำงาน:
+
+- audited command หลายตัวที่ส่งใน scope เดียวกัน เช่น worker ที่ประมวลผลงานเป็นชุด ได้การเปลี่ยนแปลงของตัวเองแยกกัน
+- audited command ที่ส่งจาก domain event handler ถูกบันทึกพร้อมการเปลี่ยนแปลงของตัวเอง ส่วนที่เหลือยังอยู่กับ command ที่ทำให้เกิด event นั้น
+- ค่าที่กำหนดก่อนส่ง command นอก audited command ใด ๆ จะไม่ถูกนำไปใช้
+
+`IAuditChangeCollector` ที่เขียนเองต้องแยก command ออกจากกันเอง
+
 ## สร้าง writer
 
 เมื่อใช้ EF Core แพ็กเกจ `Athenex.Whimclean.Auditing.EntityFrameworkCore` มี writer และการ map ตารางให้แล้ว ให้เรียก `AddEntityFrameworkCoreAuditLog<Guid, Guid>(options => ...)` แล้วข้ามหัวข้อนี้ได้

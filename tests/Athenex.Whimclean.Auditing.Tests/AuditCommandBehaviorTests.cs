@@ -71,4 +71,90 @@ public sealed class AuditCommandBehaviorTests
 
         Assert.Null(Assert.Single(recorder.Records).CreatedId);
     }
+
+    [Fact]
+    public async Task Handle_KeepsTheChangesOfEachCommandInAScopeApart()
+    {
+        var collector = new AuditChangeCollector();
+        var recorder = new SnapshotRecorder(collector);
+        var behavior = new AuditCommandBehavior<RenameThingCommand, Result>(recorder, collector);
+
+        await behavior.Handle(new RenameThingCommand(Guid.NewGuid()), (_, _) =>
+        {
+            collector.Add("a", 1, 2);
+            collector.SetEntityReference("first");
+            return ValueTask.FromResult(Result.Success());
+        }, CancellationToken.None);
+        await behavior.Handle(new RenameThingCommand(Guid.NewGuid()), (_, _) =>
+        {
+            collector.Add("b", 1, 2);
+            return ValueTask.FromResult(Result.Success());
+        }, CancellationToken.None);
+
+        Assert.Collection(
+            recorder.Records,
+            record =>
+            {
+                Assert.Equal(["a"], record.Fields);
+                Assert.Equal("first", record.EntityReference);
+            },
+            record =>
+            {
+                Assert.Equal(["b"], record.Fields);
+                Assert.Null(record.EntityReference);
+            });
+        Assert.Empty(collector.Changes);
+    }
+
+    [Fact]
+    public async Task Handle_CollectsANestedCommandInAFrameOfItsOwn()
+    {
+        var collector = new AuditChangeCollector();
+        var recorder = new SnapshotRecorder(collector);
+        var outer = new AuditCommandBehavior<RenameThingCommand, Result>(recorder, collector);
+        var inner = new AuditCommandBehavior<CreateThingCommand, Result<Guid>>(recorder, collector);
+
+        await outer.Handle(new RenameThingCommand(Guid.NewGuid()), async (_, _) =>
+        {
+            collector.Add("outer-before", 1, 2);
+            await inner.Handle(new CreateThingCommand("x"), (_, _) =>
+            {
+                collector.Add("inner", 1, 2);
+                return ValueTask.FromResult(Result<Guid>.Success(Guid.NewGuid()));
+            }, CancellationToken.None);
+            collector.Add("outer-after", 1, 2);
+            return Result.Success();
+        }, CancellationToken.None);
+
+        Assert.Collection(
+            recorder.Records,
+            record =>
+            {
+                Assert.Equal("Thing.Create", record.Action);
+                Assert.Equal(["inner"], record.Fields);
+            },
+            record =>
+            {
+                Assert.Equal("Thing.Rename", record.Action);
+                Assert.Equal(["outer-before", "outer-after"], record.Fields);
+            });
+    }
+
+    [Fact]
+    public async Task Handle_ClosesTheFrameWhenTheCommandThrows()
+    {
+        var collector = new AuditChangeCollector();
+        var behavior = new AuditCommandBehavior<RenameThingCommand, Result>(new SnapshotRecorder(collector), collector);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => behavior.Handle(
+            new RenameThingCommand(Guid.NewGuid()),
+            (_, _) =>
+            {
+                collector.Add("a", 1, 2);
+                throw new InvalidOperationException("boom");
+            },
+            CancellationToken.None).AsTask());
+
+        Assert.Empty(collector.Changes);
+    }
 }
