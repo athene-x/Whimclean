@@ -254,9 +254,10 @@ public async ValueTask<OffsetPagedResult<TenantResponse>> ListAsync(ListQueryOpt
 | `ToPage` | ห่อรายการที่ materialize แล้วด้วยหมายเลขหน้า ขนาดหน้า และจำนวนรวม |
 | `EnumFilter` | มาจาก package Application แปลงค่าของ filter เป็นสมาชิกของ enum และข้ามชื่อที่ไม่รู้จักซึ่ง validator ปฏิเสธไปแล้ว |
 
-อีกสองข้อเกี่ยวกับ `SearchLike`:
+อีกสามข้อเกี่ยวกับ `SearchLike`:
 
 - ระบบส่ง pattern เป็น query parameter compiled query จึงใช้ซ้ำได้ข้ามคำค้น
+- ข้ามเฉพาะคำค้นที่เป็น null คำค้นที่เป็น string ว่างจะกลายเป็น pattern `%%` ซึ่งยังตัดแถวที่ทุกฟิลด์เป็น null ทิ้ง และคำค้นที่เป็นช่องว่างจะค้นหาช่องว่างนั้นจริง ๆ ให้ส่ง `ListQueryOptions.SearchTerm` ซึ่งแปลงค่าว่างและช่องว่างเป็น null และ trim ค่าอื่นให้แล้ว
 - การแยกตัวพิมพ์เล็กใหญ่เป็นไปตาม collation ของคอลัมน์ package สำหรับ PostgreSQL เพิ่ม `SearchILike` ที่ไม่สนใจตัวพิมพ์ให้
 
 ### filter ที่มี `or`

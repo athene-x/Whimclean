@@ -256,9 +256,10 @@ public async ValueTask<OffsetPagedResult<TenantResponse>> ListAsync(ListQueryOpt
 | `ToPage` | Wraps the materialized items with the page number, size and total. |
 | `EnumFilter` | Comes from the Application package. Parses filter values into enum members, skipping unknown names the validator has already rejected. |
 
-Two more points about `SearchLike`:
+Three more points about `SearchLike`:
 
 - The pattern is sent as a query parameter, so the compiled query is reused across search terms.
+- Only a null term is skipped. An empty term becomes the pattern `%%`, which still drops rows where every field is null, and a whitespace term searches for that whitespace. Pass `ListQueryOptions.SearchTerm`, which already turns empty and whitespace input into null and trims the rest.
 - Case sensitivity follows the column collation. The PostgreSQL package adds a case-insensitive `SearchILike`.
 
 ### Filters with `or`
