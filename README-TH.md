@@ -778,7 +778,7 @@ app.UseAuthorization();
 
 ### host ที่ไม่ใช่ HTTP
 
-worker และ seeder ลงทะเบียน `AmbientCurrentTenant<TTenantId>` แล้วห่องานที่ผูกกับ tenant ไว้ใน `AmbientCurrentTenant<TTenantId>.Begin(tenantId)`
+worker และ seeder ลงทะเบียน `AmbientCurrentTenant<TTenantId>` แล้วห่องานที่ผูกกับ tenant ไว้ใน `AmbientCurrentTenant<TTenantId>.Begin(tenantId)` background service ที่อยู่ใน API host ใช้การลงทะเบียนของ HTTP ตามเดิมและเรียก `Begin` ได้เช่นกัน เพราะ tenant context ของ HTTP จะ fall back ไปใช้ scope แบบ ambient เมื่อไม่มี tenant ของ request
 
 ## API host
 

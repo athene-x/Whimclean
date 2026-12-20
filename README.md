@@ -779,7 +779,7 @@ app.UseAuthorization();
 
 ### Non-HTTP hosts
 
-Workers and seeders register `AmbientCurrentTenant<TTenantId>` and wrap tenant-scoped work in `AmbientCurrentTenant<TTenantId>.Begin(tenantId)`.
+Workers and seeders register `AmbientCurrentTenant<TTenantId>` and wrap tenant-scoped work in `AmbientCurrentTenant<TTenantId>.Begin(tenantId)`. A background service inside the API host keeps the HTTP registrations and uses `Begin` too: the HTTP tenant context falls back to the ambient scope when no request tenant is established.
 
 ## API host
 

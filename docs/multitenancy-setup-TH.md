@@ -118,7 +118,7 @@ using (AmbientCurrentTenant<Guid>.Begin(tenantId))
 
 ผู้เรียกเป็นผู้รับรอง tenant เอง — `Begin` ไม่ตรวจสอบสิทธิ์การเข้าถึง
 
-การลงทะเบียนนี้ใช้กับ worker host ที่แยกออกมา `BackgroundService` ที่อยู่ใน API host จะได้ `ICurrentTenant<Guid>` เป็น tenant context ของ HTTP ทำให้ `Begin` ไม่มีผล การอ่านจะไม่ได้ข้อมูลที่ tenant เป็นเจ้าของเลย และการเขียนข้อมูลที่ tenant เป็นเจ้าของจะ throw `CurrentTenantRequiredException`
+การลงทะเบียนนี้ใช้กับ worker host ที่แยกออกมา `BackgroundService` ที่อยู่ใน API host ใช้การลงทะเบียนของ HTTP ตามเดิมและเรียก `Begin` ได้ เพราะนอก request tenant context ของ HTTP จะ fall back ไปใช้ scope แบบ ambient ส่วน tenant ของ request ที่ผ่านการตรวจแล้วมาก่อนเสมอ การเขียนข้อมูลยังต้องมี current user ซึ่ง `ICurrentUser<Guid>` ที่อ่านจาก request ไม่มีเมื่ออยู่นอก request
 
 ---
 

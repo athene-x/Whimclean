@@ -17,6 +17,8 @@ public sealed class TenantContext<TTenantId> :
     ICurrentTenant<TTenantId>
     where TTenantId : notnull
 {
+    private static readonly AmbientCurrentTenant<TTenantId> Ambient = new();
+
     private TTenantId? requestedTenantId;
     private TTenantId? currentTenantId;
 
@@ -48,24 +50,42 @@ public sealed class TenantContext<TTenantId> :
         TryGetRequestedTenantId(out tenantId);
 
     /// <summary>
-    /// Gets the established current tenant. A value is only available
-    /// after the caller's access to the requested tenant has been
-    /// validated (see
+    /// Gets the established current tenant. A request's tenant is only
+    /// available after the caller's access to the requested tenant has
+    /// been validated (see
     /// <see cref="TenantMemberAuthorizationHandler{TUserId, TTenantId}"/>),
-    /// so it is always safe to act on.
+    /// so it is always safe to act on. Without one, the tenant of an
+    /// enclosing <see cref="AmbientCurrentTenant{TTenantId}.Begin"/> scope
+    /// applies, so a background service in the API host can scope its
+    /// work to a tenant; code opening that scope vouches for the tenant.
+    /// A request's tenant takes precedence over an ambient scope. The
+    /// requested tenant never falls back.
     /// </summary>
     /// <param name="tenantId">
-    /// The current tenant identifier when one has been established;
-    /// otherwise undefined.
+    /// The current tenant identifier when one has been established or an
+    /// ambient scope is active; otherwise undefined.
     /// </param>
     /// <returns>
     /// <see langword="true"/> if a current tenant has been established for
-    /// this request; otherwise <see langword="false"/>.
+    /// this request or an ambient tenant scope is active; otherwise
+    /// <see langword="false"/>.
     /// </returns>
     public bool TryGetTenantId(out TTenantId tenantId)
     {
-        tenantId = currentTenantId!;
-        return HasCurrentTenant;
+        if (HasCurrentTenant)
+        {
+            tenantId = currentTenantId!;
+            return true;
+        }
+
+        if (Ambient.TryGetTenantId(out var ambientTenantId))
+        {
+            tenantId = ambientTenantId;
+            return true;
+        }
+
+        tenantId = default!;
+        return false;
     }
 
     internal void SetRequestedTenant(TTenantId tenantId)

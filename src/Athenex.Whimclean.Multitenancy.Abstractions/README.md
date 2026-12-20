@@ -55,7 +55,7 @@ Wrap tenant-scoped work in `using (AmbientCurrentTenant<Guid>.Begin(tenantId))`.
 
 The scope follows the async flow. Begin and dispose it in the same method: a scope opened inside an async method that returns the token does not reach the caller.
 
-`Begin` only works where `AmbientCurrentTenant<TTenantId>` is the registered `ICurrentTenant<TTenantId>`. A background service running inside an API host that resolves tenants from HTTP does not see the scope: its reads return no tenant-owned rows and its tenant-owned writes throw `CurrentTenantRequiredException`.
+`Begin` works where `AmbientCurrentTenant<TTenantId>` is the registered `ICurrentTenant<TTenantId>`, and in an API host that uses `Athenex.Whimclean.Api.AspNetCore.Multitenancy` 2.3.0 or later: its HTTP tenant context falls back to the ambient scope when the request established no tenant, so a background service can use `Begin` there. Another `ICurrentTenant<TTenantId>` implementation does not see the scope unless it reads it.
 
 ## Consumer-owned access validation
 

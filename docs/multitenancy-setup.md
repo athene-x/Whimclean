@@ -118,7 +118,7 @@ using (AmbientCurrentTenant<Guid>.Begin(tenantId))
 
 The caller vouches for the tenant — `Begin` performs no access validation.
 
-These registrations belong to a separate worker host. A `BackgroundService` inside the API host resolves `ICurrentTenant<Guid>` to the HTTP tenant context, so `Begin` has no effect there: its reads return no tenant-owned rows and its tenant-owned writes throw `CurrentTenantRequiredException`.
+These registrations belong to a separate worker host. A `BackgroundService` inside the API host keeps the HTTP registrations and still uses `Begin`: outside a request, the HTTP tenant context falls back to the ambient scope, and a request's verified tenant always takes precedence. Its writes also need a current user, which the request-based `ICurrentUser<Guid>` does not have outside a request.
 
 ---
 

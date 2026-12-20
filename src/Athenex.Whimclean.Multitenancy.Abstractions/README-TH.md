@@ -55,7 +55,7 @@ public sealed class Order : IMultiTenant<Guid>
 
 scope ไหลไปตาม async flow ให้เรียก `Begin` และ dispose ใน method เดียวกัน scope ที่เปิดใน async method แล้ว return token ออกไปจะไม่ตามไปถึงผู้เรียก
 
-`Begin` มีผลเฉพาะเมื่อ `AmbientCurrentTenant<TTenantId>` เป็น `ICurrentTenant<TTenantId>` ที่ลงทะเบียนไว้ background service ที่รันใน API host ซึ่ง resolve tenant จาก HTTP จะไม่เห็น scope นี้ การอ่านจะไม่ได้ข้อมูลที่ tenant เป็นเจ้าของเลย และการเขียนข้อมูลที่ tenant เป็นเจ้าของจะ throw `CurrentTenantRequiredException`
+`Begin` มีผลเมื่อ `AmbientCurrentTenant<TTenantId>` เป็น `ICurrentTenant<TTenantId>` ที่ลงทะเบียนไว้ และใน API host ที่ใช้ `Athenex.Whimclean.Api.AspNetCore.Multitenancy` ตั้งแต่ 2.3.0 เพราะ tenant context ของ HTTP จะ fall back ไปใช้ scope แบบ ambient เมื่อ request ไม่ได้กำหนด tenant background service จึงเรียก `Begin` ได้ ส่วน implementation อื่นของ `ICurrentTenant<TTenantId>` จะไม่เห็น scope นี้เว้นแต่จะอ่านเอง
 
 ## การตรวจสอบสิทธิ์เข้าถึงที่ผู้ใช้เป็นเจ้าของ
 

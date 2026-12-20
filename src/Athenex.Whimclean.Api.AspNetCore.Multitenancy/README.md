@@ -76,6 +76,8 @@ The first generic argument is the current-user ID type. The second is the tenant
 
 The policy name can be changed through the `policyName` parameter. `MultitenancyPolicies.TenantMember` holds the default.
 
+Outside a request, or before the policy has run, `ICurrentTenant<TTenantId>` falls back to an `AmbientCurrentTenant<TTenantId>.Begin` scope. A background service in the API host can therefore scope its work to a tenant with `Begin`. A tenant established by the policy always takes precedence, and `IRequestedTenant<TTenantId>` never falls back.
+
 ### Header resolver
 
 `AddHeaderTenantResolution<TTenantId>` registers `HeaderRequestedTenantResolver<TTenantId>` as the `IRequestedTenantResolver<TTenantId>`. It registers via `TryAddScoped`, so an existing resolver wins.
