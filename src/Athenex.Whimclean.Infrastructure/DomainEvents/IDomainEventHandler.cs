@@ -5,9 +5,11 @@ namespace Athenex.Whimclean.Infrastructure.DomainEvents;
 /// <summary>
 /// In-process reaction to a committed domain event.
 /// <see cref="ServiceProviderDomainEventDispatcher" /> resolves handlers
-/// from the service provider by the event's runtime type. Handlers run
-/// after the save has succeeded; a failure surfaces as a dispatch error,
-/// never as a rollback.
+/// from the service provider by the event's exact runtime type, so
+/// implement it for the concrete event type: a handler for a base type or
+/// for <see cref="IDomainEvent" /> is not invoked. Handlers run after the
+/// save has succeeded; a failure surfaces as a dispatch error, never as a
+/// rollback.
 /// </summary>
 /// <typeparam name="TEvent">Event the handler reacts to.</typeparam>
 public interface IDomainEventHandler<in TEvent>

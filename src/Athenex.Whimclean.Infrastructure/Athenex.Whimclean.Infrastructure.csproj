@@ -3,9 +3,9 @@
   <PropertyGroup>
     <Product>Athenex Whimclean Infrastructure</Product>
     <Title>Athenex Whimclean Infrastructure</Title>
-    <Description>Provider-neutral infrastructure building blocks for Whimclean applications, including audit actor resolution and asynchronous domain-event dispatch.</Description>
+    <Description>Provider-neutral infrastructure building blocks: audit actor resolution, in-process domain-event dispatch and deterministic seed identifiers.</Description>
     <PackageTags>infrastructure;clean-architecture;auditing;domain-events</PackageTags>
-    <PackageReleaseNotes>2.2.0: adds a net11.0 build alongside net10.0; no API changes.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: docs state that replaying DomainEventDispatchException.UndeliveredEvents runs again the handlers that already succeeded for the first event, that the default dispatcher ignores handlers registered for a base event type, and that DeterministicGuid is fixed, case-sensitive and not an RFC 9562 UUID; no API or behavior changes.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

@@ -143,7 +143,39 @@ public sealed class ServiceProviderDomainEventDispatcherTests
         Assert.Single(handled.Events);
     }
 
+    [Fact]
+    public async Task DispatchAsync_DoesNotInvokeHandlersForABaseType()
+    {
+        var services = new ServiceCollection();
+        services.AddDomainEventDispatcher();
+        services.AddDomainEventHandler<IDomainEvent, AnyEventHandler>();
+        services.AddSingleton<HandledEvents>();
+
+        await using var serviceProvider = services.BuildServiceProvider();
+        var dispatcher = serviceProvider
+            .GetRequiredService<IDomainEventDispatcher>();
+
+        await dispatcher.DispatchAsync(new TestDomainEvent(Guid.NewGuid()));
+
+        // The container has no variance: a handler for IDomainEvent is
+        // never resolved for a concrete event type.
+        var handled = serviceProvider.GetRequiredService<HandledEvents>();
+        Assert.Empty(handled.Events);
+    }
+
     private sealed record TestDomainEvent(Guid Id) : DomainEvent;
+
+    private sealed class AnyEventHandler(HandledEvents handled)
+        : IDomainEventHandler<IDomainEvent>
+    {
+        public Task HandleAsync(
+            IDomainEvent domainEvent,
+            CancellationToken cancellationToken = default)
+        {
+            handled.Events.Add(domainEvent);
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class HandledEvents
     {

@@ -12,7 +12,7 @@ public interface IDomainEventDispatcher
     /// <summary>
     /// Dispatches one event to every handler registered for its runtime
     /// type; a no-op when no handler is registered. Completes when all
-    /// handlers have run.
+    /// handlers have run, or faults with the first handler failure.
     /// </summary>
     Task DispatchAsync(
         IDomainEvent domainEvent,

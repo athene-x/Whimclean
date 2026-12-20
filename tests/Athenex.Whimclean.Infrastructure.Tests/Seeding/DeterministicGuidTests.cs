@@ -23,6 +23,26 @@ public sealed class DeterministicGuidTests
         Assert.NotEqual(Guid.Empty, DeterministicGuid.Create(parent, "owner"));
     }
 
+    // Seeded ids are persisted in every environment, so the algorithm must
+    // never change. These values were computed outside .NET from
+    // SHA-256("{parentId:N}:{key}"), first 16 bytes, little-endian layout.
+    [Fact]
+    public void Create_ProducesThePinnedValues()
+    {
+        Assert.Equal(
+            Guid.Parse("4b573151-550d-0ef4-4d72-87a497082df3"),
+            DeterministicGuid.Create("owner"));
+        Assert.Equal(
+            Guid.Parse("ee1e4286-d206-c929-f783-4199498cd56e"),
+            DeterministicGuid.Create(Guid.Parse("11111111-1111-1111-1111-111111111111"), "owner"));
+    }
+
+    [Fact]
+    public void Create_KeyIsCaseSensitive()
+    {
+        Assert.NotEqual(DeterministicGuid.Create("owner"), DeterministicGuid.Create("Owner"));
+    }
+
     [Fact]
     public void Create_RejectsBlankKey()
     {

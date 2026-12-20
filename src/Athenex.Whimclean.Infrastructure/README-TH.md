@@ -67,6 +67,8 @@ services.AddDomainEventHandler<OrderPlaced, ReserveStock>();
 
 - `AddDomainEventDispatcher` ลงทะเบียน `ServiceProviderDomainEventDispatcher` เป็น service แบบ scoped ด้วย TryAdd
 - `AddDomainEventHandler` ลงทะเบียน handler แบบ scoped ด้วย TryAddEnumerable ดังนั้น handler หลายตัวตอบสนองต่อ event เดียวได้ ส่วนการลงทะเบียนซ้ำจะยุบเหลือหนึ่งรายการ
+- handler ทำงานทีละตัวตามลำดับการลงทะเบียน ตัวแรกที่ throw จะหยุดการ dispatch และ handler ที่อยู่ถัดไปจะไม่ทำงาน
+- ลงทะเบียน handler กับ type ของ event ตัวจริงเสมอ container ไม่รองรับ variance handler ของ base type หรือของ `IDomainEvent` จึง compile ผ่านแต่ไม่ถูกเรียกเลย
 
 ### การเขียน handler
 
@@ -94,7 +96,8 @@ public sealed class SendConfirmationEmail(IEmailSender emailSender)
 เมื่อ handler throw หลังจาก commit สำเร็จแล้ว การบันทึกจะ throw `DomainEventDispatchException` ออกมา
 
 - ห้ามลองบันทึกซ้ำ เพราะข้อมูลบันทึกไปแล้ว
-- event ที่ไปไม่ถึง handler อยู่ใน `UndeliveredEvents` พร้อมให้นำไปจัดการหรือ replay event ที่ล้มเหลวอยู่ตัวแรก ตามด้วย event ที่ยังไม่ได้พยายามส่ง
+- event ที่ส่งไม่ครบอยู่ใน `UndeliveredEvents` พร้อมให้นำไปจัดการหรือ replay event ที่ล้มเหลวอยู่ตัวแรก ตามด้วย event ที่ยังไม่ได้พยายามส่ง
+- event ที่ล้มเหลวอาจไปถึง handler ที่ลงทะเบียนก่อนตัวที่ throw แล้ว ถ้า replay ผ่าน dispatcher handler เหล่านั้นจะทำงานซ้ำ ให้เขียน handler แบบ idempotent หรือ replay เฉพาะ handler ที่ยังไม่ได้ทำงาน
 
 unit of work ของ EF Core dispatch ดังนี้:
 
@@ -138,5 +141,9 @@ var ownerRoleId = DeterministicGuid.Create(tenantId, "owner");
 ```
 
 overload `Create(key)` ใช้ `Guid.Empty` เป็น parent สำหรับแถว seed ระดับบนสุด
+
+- algorithm นี้จะไม่เปลี่ยน เพราะ id ที่บันทึกไว้แล้วขึ้นกับมัน
+- key ถูก hash ตามที่ส่งมาทุกตัวอักษร แยกตัวพิมพ์เล็กใหญ่ ไม่ trim และไม่ normalize ดังนั้น `"owner"` กับ `"Owner"` ได้ id ต่างกัน
+- ผลลัพธ์ไม่ใช่ UUID ตาม RFC 9562 เพราะไม่มีการตั้ง version หรือ variant bit
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean

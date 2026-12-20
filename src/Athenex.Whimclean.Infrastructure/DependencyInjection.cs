@@ -33,8 +33,11 @@ public static class DependencyInjection
     /// <see cref="IDomainEventHandler{TEvent}" /> for
     /// <typeparamref name="TEvent" />. Several handlers may be registered
     /// for the same event; each one is invoked when the event is
-    /// dispatched. Uses TryAddEnumerable semantics: registering the same
-    /// event/handler pair twice keeps a single registration.
+    /// dispatched, in registration order. <typeparamref name="TEvent" />
+    /// must be the concrete event type: the default dispatcher does not
+    /// resolve handlers registered for a base type. Uses TryAddEnumerable
+    /// semantics: registering the same event/handler pair twice keeps a
+    /// single registration.
     /// </summary>
     /// <typeparam name="TEvent">Event the handler reacts to.</typeparam>
     /// <typeparam name="THandler">Handler implementation.</typeparam>

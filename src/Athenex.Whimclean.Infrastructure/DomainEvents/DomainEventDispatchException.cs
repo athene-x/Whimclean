@@ -8,15 +8,21 @@ namespace Athenex.Whimclean.Infrastructure.DomainEvents;
 /// instead handle or replay <see cref="UndeliveredEvents" />. The failing
 /// handler's exception is the <see cref="Exception.InnerException" />.
 /// </summary>
+/// <remarks>
+/// The first undelivered event may already have reached some of its
+/// handlers: those registered before the one that failed. Replaying it
+/// through the dispatcher runs them again, so either make handlers
+/// idempotent or replay only to the handlers that did not run.
+/// </remarks>
 public sealed class DomainEventDispatchException : Exception
 {
     /// <summary>
-    /// Creates the exception for the events that never reached their
-    /// handlers.
+    /// Creates the exception for the events whose delivery did not
+    /// complete.
     /// </summary>
     /// <param name="undeliveredEvents">
     /// The events still owed to their handlers: the one whose dispatch
-    /// failed first, followed by any that were never attempted.
+    /// failed, followed by any that were never attempted.
     /// </param>
     /// <param name="innerException">The dispatch failure being wrapped.</param>
     /// <exception cref="ArgumentNullException">
@@ -38,8 +44,9 @@ public sealed class DomainEventDispatchException : Exception
     }
 
     /// <summary>
-    /// The events that never reached their handlers: the event whose
-    /// dispatch failed, followed by any that were never attempted. The
+    /// The events whose delivery did not complete: the event whose
+    /// dispatch failed (some of its handlers may already have run),
+    /// followed by any that were never attempted. The
     /// aggregates have already been cleared by the save pipeline, so this
     /// list is the only remaining copy.
     /// </summary>

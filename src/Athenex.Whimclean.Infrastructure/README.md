@@ -67,6 +67,8 @@ services.AddDomainEventHandler<OrderPlaced, ReserveStock>();
 
 - `AddDomainEventDispatcher` registers `ServiceProviderDomainEventDispatcher` as a scoped service with TryAdd semantics.
 - `AddDomainEventHandler` registers the handler as scoped with TryAddEnumerable, so several handlers may react to one event while duplicate registrations collapse to one.
+- Handlers run one at a time in registration order. The first one that throws stops the dispatch, and the handlers after it do not run.
+- Register each handler for the concrete event type. The container applies no variance, so a handler for a base type or for `IDomainEvent` compiles but is never invoked.
 
 ### Write a handler
 
@@ -94,7 +96,8 @@ public sealed class SendConfirmationEmail(IEmailSender emailSender)
 When a handler throws after the commit succeeded, the save surfaces a `DomainEventDispatchException`.
 
 - The save must not be retried: the data is already persisted.
-- The events that never reached their handlers are on `UndeliveredEvents`, ready to be handled or replayed. The failing event comes first, then any never attempted.
+- The events whose delivery did not complete are on `UndeliveredEvents`, ready to be handled or replayed. The failing event comes first, then any never attempted.
+- The failing event may already have reached the handlers registered before the one that threw. Replaying it through the dispatcher runs them again: make handlers idempotent, or replay only to the handlers that did not run.
 
 The EF Core unit of work dispatches in this way:
 
@@ -138,5 +141,9 @@ var ownerRoleId = DeterministicGuid.Create(tenantId, "owner");
 ```
 
 The `Create(key)` overload uses `Guid.Empty` as the parent for top-level seed rows.
+
+- The algorithm is fixed, because stored ids depend on it.
+- The key is hashed exactly as given: it is case-sensitive and is not trimmed or normalized, so `"owner"` and `"Owner"` give different ids.
+- The result is not an RFC 9562 UUID: no version or variant bits are set.
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean
