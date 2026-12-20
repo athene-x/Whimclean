@@ -65,7 +65,7 @@ public sealed class ListQueryOptions
         IEnumerable<FilterTerm>? filters = null,
         int page = DefaultPage,
         int size = DefaultSize)
-        : this(searchTerm, sort, Conjunction(filters), page, size)
+        : this(searchTerm, sort, QueryValidation.Conjunction(filters, nameof(filters)), page, size)
     {
     }
 
@@ -101,9 +101,7 @@ public sealed class ListQueryOptions
         SearchTerm = normalizedSearchTerm;
         Sort = Array.AsReadOnly(materializedSort);
         Filter = filter;
-        _filters = filter is null || filter.HasDisjunction
-            ? []
-            : Array.AsReadOnly(filter.Terms.ToArray());
+        _filters = QueryValidation.FlattenConjunction(filter);
         Page = page;
         Size = size;
         Offset = (int)offset;
@@ -136,40 +134,9 @@ public sealed class ListQueryOptions
         int page = DefaultPage,
         int size = DefaultSize)
     {
-        if (filter is not null)
-        {
-            if (filter.Terms.Count() > MaximumFilterTerms)
-            {
-                throw new ArgumentException(
-                    $"A filter cannot contain more than {MaximumFilterTerms} comparisons.",
-                    nameof(filter));
-            }
-
-            if (filter.Depth > MaximumFilterDepth)
-            {
-                throw new ArgumentException(
-                    $"A filter cannot nest groups deeper than {MaximumFilterDepth} levels.",
-                    nameof(filter));
-            }
-        }
+        QueryValidation.ValidateFilterExpression(filter, nameof(filter));
 
         return new ListQueryOptions(searchTerm, sort, filter, page, size);
-    }
-
-    private static FilterNode? Conjunction(IEnumerable<FilterTerm>? filters)
-    {
-        var terms = QueryValidation.MaterializeTerms(
-            filters,
-            MaximumFilters,
-            "filters",
-            nameof(filters));
-
-        return terms.Length switch
-        {
-            0 => null,
-            1 => terms[0],
-            _ => new FilterGroup(FilterLogic.And, terms)
-        };
     }
 
     /// <summary>
@@ -204,9 +171,7 @@ public sealed class ListQueryOptions
     /// </exception>
     public IReadOnlyList<FilterTerm> Filters =>
         Filter is { HasDisjunction: true }
-            ? throw new InvalidOperationException(
-                "The filter uses 'or' and cannot be read as a flat list. " +
-                "Read Filter and apply it as an expression instead.")
+            ? throw QueryValidation.DisjunctionAsList()
             : _filters;
 
     /// <summary>One-based requested page; always at least 1.</summary>

@@ -133,6 +133,12 @@ query ที่รองรับ `or` อ่าน `Filter`
 
 `FacetQueryOptions` ให้ input ที่มีขอบเขตแบบเดียวกัน สำหรับ query ค่าที่ไม่ซ้ำหรือ facet `limit` ของ options นี้จำกัดจำนวนค่าที่ facet หนึ่งคืนได้ (default 100 สูงสุด 1000)
 
+ถ้าต้องการคำนวณ facet ภายใต้ filter expression เดียวกับ list query รวมถึง `or` ให้สร้างด้วย `FacetQueryOptions.WithFilter(field, searchTerm, direction, filter, limit)` ซึ่งมีขีดจำกัดเหมือน `ListQueryOptions.WithFilter` และมี `Filter` กับ `Filters` แบบเดียวกัน:
+
+```csharp
+var facet = FacetQueryOptions.WithFilter("category", options.SearchTerm, filter: options.Filter);
+```
+
 ### ค่า enum ใน filter
 
 `EnumFilter` (ใน `Athenex.Whimclean.Application.Queries`) แปลงค่าของ filter เป็นสมาชิกของ enum ด้วยชื่อ โดยไม่สนใจตัวพิมพ์เล็กใหญ่ และปฏิเสธค่าที่ไม่ได้นิยามไว้ ค่าที่เป็นตัวเลข (`"1"`) และรายการที่คั่นด้วยจุลภาคก็ถูกปฏิเสธด้วย filter จึงไม่ผูกกับค่าตัวเลขหรือลำดับของสมาชิก:
@@ -171,6 +177,8 @@ using Athenex.Whimclean.Application.Pagination;
 
 OffsetPagedResult<OrderResponse> response = page.Map(order => new OrderResponse(order.Id));
 ```
+
+`KeysetPagedResultExtensions` มี `Map` แบบเดียวกันสำหรับ `KeysetPagedResult<T, TKey>` โดยคงขนาดหน้าและ key ของหน้าถัดไปไว้
 
 ## ขอบเขตของอีเมล
 

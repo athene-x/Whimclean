@@ -133,6 +133,12 @@ A query that supports `or` reads `Filter`.
 
 `FacetQueryOptions` provides the equivalent bounded input for distinct-value or facet queries. Its `limit` caps how many values a facet may return (100 by default, 1000 at most).
 
+To compute a facet under the same filter expression as a list query, including `or`, build it with `FacetQueryOptions.WithFilter(field, searchTerm, direction, filter, limit)`. It has the same limits as `ListQueryOptions.WithFilter`, and exposes `Filter` and `Filters` the same way:
+
+```csharp
+var facet = FacetQueryOptions.WithFilter("category", options.SearchTerm, filter: options.Filter);
+```
+
 ### Enum filter values
 
 `EnumFilter` (in `Athenex.Whimclean.Application.Queries`) parses filter values into enum members by name, case-insensitively, and rejects undefined values. Numbers (`"1"`) and comma-separated lists are rejected too, so a filter never depends on the numeric values or order of the members:
@@ -171,6 +177,8 @@ using Athenex.Whimclean.Application.Pagination;
 
 OffsetPagedResult<OrderResponse> response = page.Map(order => new OrderResponse(order.Id));
 ```
+
+`KeysetPagedResultExtensions` has the same `Map` for a `KeysetPagedResult<T, TKey>`; it keeps the page size and the next key.
 
 ## Email boundary
 

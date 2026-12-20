@@ -4,7 +4,9 @@ namespace Athenex.Whimclean.Application.Queries;
 /// Validated, normalized input for computing the distinct values (a facet)
 /// of one field under the same search and filter constraints as a list
 /// query. Limits mirror <see cref="ListQueryOptions" />; the number of
-/// values returned is bounded by <see cref="Limit" />.
+/// values returned is bounded by <see cref="Limit" />. Build it with
+/// <see cref="WithFilter" /> to pass the same filter expression a list
+/// query uses, including <see cref="FilterLogic.Or" />.
 /// </summary>
 public sealed class FacetQueryOptions
 {
@@ -15,6 +17,8 @@ public sealed class FacetQueryOptions
 
     /// <summary>Largest accepted facet value limit.</summary>
     public const int MaximumLimit = 1000;
+
+    private readonly IReadOnlyList<FilterTerm> _filters;
 
     /// <summary>
     /// Validates and normalizes the raw input: field and search term are
@@ -39,6 +43,21 @@ public sealed class FacetQueryOptions
         SortDirection direction = SortDirection.Ascending,
         IEnumerable<FilterTerm>? filters = null,
         int limit = DefaultLimit)
+        : this(
+            field,
+            searchTerm,
+            direction,
+            QueryValidation.Conjunction(filters, nameof(filters)),
+            limit)
+    {
+    }
+
+    private FacetQueryOptions(
+        string field,
+        string? searchTerm,
+        SortDirection direction,
+        FilterNode? filter,
+        int limit)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(field);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
@@ -48,13 +67,41 @@ public sealed class FacetQueryOptions
         SearchTerm = QueryValidation.NormalizeSearchTerm(
             searchTerm,
             nameof(searchTerm));
-        Filters = Array.AsReadOnly(QueryValidation.MaterializeTerms(
-            filters,
-            ListQueryOptions.MaximumFilters,
-            "filters",
-            nameof(filters)));
+        Filter = filter;
+        _filters = QueryValidation.FlattenConjunction(filter);
         Direction = direction;
         Limit = limit;
+    }
+
+    /// <summary>
+    /// Creates options whose filter is an expression of comparisons
+    /// joined by <see cref="FilterLogic.And" /> and
+    /// <see cref="FilterLogic.Or" />, with the same limits as
+    /// <see cref="ListQueryOptions.WithFilter" />, normalizing the other
+    /// values as the constructor does.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="field" /> is <see langword="null" /> or whitespace,
+    /// the trimmed search term exceeds
+    /// <see cref="ListQueryOptions.MaximumSearchLength" /> characters, or
+    /// <paramref name="filter" /> holds more than
+    /// <see cref="ListQueryOptions.MaximumFilterTerms" /> comparisons or
+    /// nests deeper than <see cref="ListQueryOptions.MaximumFilterDepth" />.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="limit" /> is less than 1 or exceeds
+    /// <see cref="MaximumLimit" />.
+    /// </exception>
+    public static FacetQueryOptions WithFilter(
+        string field,
+        string? searchTerm = null,
+        SortDirection direction = SortDirection.Ascending,
+        FilterNode? filter = null,
+        int limit = DefaultLimit)
+    {
+        QueryValidation.ValidateFilterExpression(filter, nameof(filter));
+
+        return new FacetQueryOptions(field, searchTerm, direction, filter, limit);
     }
 
     /// <summary>
@@ -69,11 +116,27 @@ public sealed class FacetQueryOptions
     public string? SearchTerm { get; }
 
     /// <summary>
-    /// Read-only filters constraining the records the facet is computed
-    /// over; at most <see cref="ListQueryOptions.MaximumFilters" />, empty
-    /// when none were supplied.
+    /// The whole filter expression constraining the records the facet is
+    /// computed over, or <see langword="null" /> when none was supplied.
+    /// A query that supports <see cref="FilterLogic.Or" /> reads this
+    /// instead of <see cref="Filters" />.
     /// </summary>
-    public IReadOnlyList<FilterTerm> Filters { get; }
+    public FilterNode? Filter { get; }
+
+    /// <summary>
+    /// Read-only filters constraining the records the facet is computed
+    /// over, all of which a record must satisfy; empty when none were
+    /// supplied. Holds every comparison of <see cref="Filter" /> when
+    /// that expression only uses <see cref="FilterLogic.And" />.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// <see cref="Filter" /> uses <see cref="FilterLogic.Or" />, which a
+    /// flat list cannot express; read <see cref="Filter" /> instead.
+    /// </exception>
+    public IReadOnlyList<FilterTerm> Filters =>
+        Filter is { HasDisjunction: true }
+            ? throw QueryValidation.DisjunctionAsList()
+            : _filters;
 
     /// <summary>
     /// Order the facet values are returned in; ascending by default.

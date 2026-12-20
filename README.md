@@ -446,7 +446,7 @@ var result = new OffsetPagedResult<string>(
     totalItems: 2);
 ```
 
-`Map` projects the items of a page while keeping its page number, size and totals. `KeysetPagedResult<T, TKey>` is the cursor-based counterpart.
+`Map` projects the items of a page while keeping its page number, size and totals. `KeysetPagedResult<T, TKey>` is the cursor-based counterpart, with the same `Map`.
 
 ### Email
 

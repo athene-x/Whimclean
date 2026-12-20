@@ -451,7 +451,7 @@ var result = new OffsetPagedResult<string>(
     totalItems: 2);
 ```
 
-`Map` แปลงรายการของหน้าโดยคงหมายเลขหน้า ขนาด และยอดรวมไว้ `KeysetPagedResult<T, TKey>` คือแบบ cursor ที่คู่กัน
+`Map` แปลงรายการของหน้าโดยคงหมายเลขหน้า ขนาด และยอดรวมไว้ `KeysetPagedResult<T, TKey>` คือแบบ cursor ที่คู่กัน และมี `Map` แบบเดียวกัน
 
 ### อีเมล
 

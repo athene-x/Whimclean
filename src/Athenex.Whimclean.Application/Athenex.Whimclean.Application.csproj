@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Application</Title>
     <Description>Application-layer abstractions for request context, email, pagination, persistence, and validated list queries.</Description>
     <PackageTags>application-layer;clean-architecture;email;pagination;queries;unit-of-work</PackageTags>
-    <PackageReleaseNotes>2.2.0: adds ConfigurationPlaceholder in Athenex.Whimclean.Application.Configuration, so code outside the API layer can tell a setting still left as the user-secrets placeholder. Adds a net11.0 build alongside net10.0.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: adds FacetQueryOptions.WithFilter and FacetQueryOptions.Filter, so a facet can use the same filter expression as a list query, including or; adds KeysetPagedResultExtensions.Map. EnumFilter now accepts member names only: numbers and comma-separated lists are rejected, so AllowEnumFilterField in Athenex.Whimclean.Api.AspNetCore no longer accepts status=1. StaticCurrentUser rejects the default user ID. Documents that IUnitOfWork.CommitAsync throws CurrentUserRequiredException and that an operation must not be re-run after a domain event handler fails, since its changes are already saved.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>
