@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Athenex.Whimclean.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -61,7 +62,7 @@ public sealed class KeycloakUserAdministration(
                 ? KeycloakUserLookup.NotFound
                 : new KeycloakUserLookup(ToUser(user, email));
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (IsTransportFailure(exception, cancellationToken))
         {
             return Fail(exception);
         }
@@ -93,7 +94,7 @@ public sealed class KeycloakUserAdministration(
             using var response = await SendAsync(
                 HttpMethod.Post,
                 UsersUrl,
-                JsonContent.Create(representation),
+                () => JsonContent.Create(representation),
                 cancellationToken);
 
             if (response.StatusCode == HttpStatusCode.Conflict)
@@ -116,7 +117,7 @@ public sealed class KeycloakUserAdministration(
 
             return new KeycloakUser(subject, email, firstName, lastName);
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (IsTransportFailure(exception, cancellationToken))
         {
             return Fail(exception);
         }
@@ -152,7 +153,7 @@ public sealed class KeycloakUserAdministration(
 
             return user?.RequiredActions?.Contains(UpdatePasswordAction) == true;
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (IsTransportFailure(exception, cancellationToken))
         {
             return Fail(exception);
         }
@@ -176,7 +177,7 @@ public sealed class KeycloakUserAdministration(
             using var response = await SendAsync(
                 HttpMethod.Put,
                 $"{UserUrl(subject)}/execute-actions-email{query}",
-                JsonContent.Create(PasswordSetupActions),
+                () => JsonContent.Create(PasswordSetupActions),
                 cancellationToken);
 
             if (response.IsSuccessStatusCode)
@@ -186,7 +187,7 @@ public sealed class KeycloakUserAdministration(
 
             return await FailAsync(response, cancellationToken, KeycloakErrors.PasswordSetupEmailNotSent);
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (IsTransportFailure(exception, cancellationToken))
         {
             return Fail(exception);
         }
@@ -237,7 +238,7 @@ public sealed class KeycloakUserAdministration(
                 ? Result.Success()
                 : await FailAsync(response, cancellationToken);
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (IsTransportFailure(exception, cancellationToken))
         {
             return Fail(exception);
         }
@@ -280,14 +281,14 @@ public sealed class KeycloakUserAdministration(
             using var response = await SendAsync(
                 HttpMethod.Put,
                 UserUrl(subject),
-                JsonContent.Create(user),
+                () => JsonContent.Create(user),
                 cancellationToken);
 
             return response.IsSuccessStatusCode
                 ? Result.Success()
                 : await FailAsync(response, cancellationToken);
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (IsTransportFailure(exception, cancellationToken))
         {
             return Fail(exception);
         }
@@ -355,16 +356,41 @@ public sealed class KeycloakUserAdministration(
         };
     }
 
+    // Sends with the cached service-account token. When Keycloak rejects
+    // it before it expires (a restart, a rotated key or secret, a revoked
+    // session), the token is dropped and the request sent once more with a
+    // fresh one; the content is created per attempt because a sent request
+    // cannot be reused.
     private async Task<HttpResponseMessage> SendAsync(
         HttpMethod method,
         string relativeUrl,
-        HttpContent? content,
+        Func<HttpContent>? content,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(method, relativeUrl) { Content = content };
-        request.Headers.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            await tokenProvider.GetAccessTokenAsync(httpClient, cancellationToken));
+        var accessToken = await tokenProvider.GetAccessTokenAsync(httpClient, cancellationToken);
+        var response = await SendOnceAsync(method, relativeUrl, content, accessToken, cancellationToken);
+
+        if (response.StatusCode != HttpStatusCode.Unauthorized)
+        {
+            return response;
+        }
+
+        response.Dispose();
+        tokenProvider.Invalidate(accessToken);
+        accessToken = await tokenProvider.GetAccessTokenAsync(httpClient, cancellationToken);
+
+        return await SendOnceAsync(method, relativeUrl, content, accessToken, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendOnceAsync(
+        HttpMethod method,
+        string relativeUrl,
+        Func<HttpContent>? content,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, relativeUrl) { Content = content?.Invoke() };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
         return await httpClient.SendAsync(request, cancellationToken);
     }
@@ -386,10 +412,17 @@ public sealed class KeycloakUserAdministration(
         return error ?? KeycloakErrors.Unavailable;
     }
 
-    private Error Fail(HttpRequestException exception)
+    private Error Fail(Exception exception)
     {
         logger.LogError(exception, "Keycloak admin request failed.");
 
         return KeycloakErrors.Unavailable;
     }
+
+    // The failures of talking to Keycloak, as opposed to bugs: the request
+    // failed or timed out, or the answer was not the JSON expected. A
+    // cancellation the caller asked for still propagates.
+    private static bool IsTransportFailure(Exception exception, CancellationToken cancellationToken) =>
+        exception is HttpRequestException or JsonException ||
+        (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 }

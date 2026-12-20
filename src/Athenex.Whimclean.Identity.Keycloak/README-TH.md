@@ -125,7 +125,7 @@ client ต้องมี service-account role `manage-users` และ `view-us
 
 | Error | ความหมาย |
 | --- | --- |
-| `Unavailable` | API ล้มเหลวหรือเข้าถึงไม่ได้ |
+| `Unavailable` | API ล้มเหลว หมดเวลา เข้าถึงไม่ได้ หรือตอบกลับมาไม่ใช่ JSON ที่คาดไว้ |
 | `UserAlreadyExists` | มีผู้ใช้ที่ใช้ email นี้อยู่แล้ว |
 | `UserNotFound` | ผู้ใช้ไม่มีอยู่อีกแล้ว |
 | `PasswordSetupEmailNotSent` | ส่งemail ตั้งรหัสผ่านไม่ได้ |
@@ -136,5 +136,7 @@ client ต้องมี service-account role `manage-users` และ `view-us
 - ระบบบันทึก response body จาก Keycloak ลง log เท่านั้น ไม่ส่งกลับให้ผู้เรียกเลย
 - token ของ service account ได้มาด้วย client credentials grant
 - `KeycloakAdminTokenProvider` แบบ singleton เก็บ token ไว้ใน cache และต่ออายุก่อนหมดอายุสามสิบวินาที
+- เมื่อ Keycloak ปฏิเสธ token ใน cache ด้วย 401 ก่อนหมดอายุ (เช่น restart หรือหมุน key หรือ client secret) ระบบจะทิ้ง token นั้นแล้วส่ง request ซ้ำอีกหนึ่งครั้งด้วย token ใหม่
+- การยกเลิกผ่าน cancellation token ของผู้เรียกยัง throw `OperationCanceledException` ตามเดิม
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean

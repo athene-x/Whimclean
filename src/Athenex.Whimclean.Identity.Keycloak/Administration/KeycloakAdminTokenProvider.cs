@@ -66,6 +66,21 @@ public sealed class KeycloakAdminTokenProvider(
         }
     }
 
+    /// <summary>
+    /// Drops the cached token when it is still <paramref name="accessToken" />,
+    /// so the next call requests a new one. A token another caller has
+    /// already replaced is left alone.
+    /// </summary>
+    internal void Invalidate(string accessToken)
+    {
+        var cached = _cached;
+
+        if (cached is not null && cached.AccessToken == accessToken)
+        {
+            Interlocked.CompareExchange(ref _cached, null, cached);
+        }
+    }
+
     private bool TryGetValid([NotNullWhen(true)] out string? accessToken)
     {
         var cached = _cached;

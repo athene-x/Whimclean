@@ -125,7 +125,7 @@ Every call returns a `Result` with one of the `KeycloakErrors` instead of throwi
 
 | Error | Meaning |
 | --- | --- |
-| `Unavailable` | The API failed or could not be reached. |
+| `Unavailable` | The API failed, timed out, could not be reached or answered with something other than the expected JSON. |
 | `UserAlreadyExists` | A user with the email already exists. |
 | `UserNotFound` | The user no longer exists. |
 | `PasswordSetupEmailNotSent` | The password setup email could not be sent. |
@@ -136,5 +136,7 @@ Every call returns a `Result` with one of the `KeycloakErrors` instead of throwi
 - Keycloak's response bodies are logged, never returned to callers.
 - The service-account token is obtained with the client credentials grant.
 - The singleton `KeycloakAdminTokenProvider` caches the token and refreshes it thirty seconds before expiry.
+- When Keycloak rejects the cached token with 401 before it expires (a restart, a rotated key or client secret), the token is dropped and the request is sent once more with a new one.
+- A cancellation requested through the caller's token still throws `OperationCanceledException`.
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

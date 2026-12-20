@@ -147,6 +147,80 @@ public sealed class KeycloakUserAdministrationTests
     }
 
     [Fact]
+    public async Task ARejectedToken_IsReplacedAndTheRequestSentOnceMore()
+    {
+        var (client, handler) = Create();
+        handler
+            .Enqueue(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized))
+            .Enqueue(_ => new HttpResponseMessage(HttpStatusCode.Created)
+            {
+                Headers = { Location = new Uri("http://keycloak:8080/admin/realms/app/users/abc-123") }
+            });
+
+        var result = await client.CreateUserAsync("a@example.com", "Alice", null);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, handler.TokenRequests);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal("token-2", handler.Requests[1].Headers.Authorization!.Parameter);
+        Assert.Equal(handler.Bodies[0], handler.Bodies[1]);
+    }
+
+    [Fact]
+    public async Task ARejectedToken_IsRetriedOnlyOnce()
+    {
+        var (client, handler) = Create();
+        handler
+            .Enqueue(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized))
+            .Enqueue(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+
+        var result = await client.DeleteUserAsync("u1");
+
+        Assert.Equal(KeycloakErrors.Unavailable, result.Error);
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task AResponseThatIsNotJson_ReturnsUnavailable()
+    {
+        var (client, handler) = Create();
+        handler.Enqueue(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<html>proxy error</html>", System.Text.Encoding.UTF8, "application/json")
+        });
+
+        var result = await client.FindUserByEmailAsync("a@example.com");
+
+        Assert.Equal(KeycloakErrors.Unavailable, result.Error);
+    }
+
+    [Fact]
+    public async Task ATimeout_ReturnsUnavailable()
+    {
+        var (client, handler) = Create();
+        handler.Enqueue(_ => throw new TaskCanceledException("The request timed out."));
+
+        var result = await client.RequiresPasswordSetupAsync("u1");
+
+        Assert.Equal(KeycloakErrors.Unavailable, result.Error);
+    }
+
+    [Fact]
+    public async Task ACancellationTheCallerAskedFor_Propagates()
+    {
+        var (client, handler) = Create();
+        using var cancellation = new CancellationTokenSource();
+        handler.Enqueue(_ =>
+        {
+            cancellation.Cancel();
+            throw new TaskCanceledException();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await client.RequiresPasswordSetupAsync("u1", cancellation.Token));
+    }
+
+    [Fact]
     public async Task SetUserEnabledAsync_ReadsThenWritesTheUser()
     {
         var (client, handler) = Create();
