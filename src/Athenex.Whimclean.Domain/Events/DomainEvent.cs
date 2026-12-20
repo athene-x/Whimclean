@@ -9,7 +9,8 @@ public abstract record DomainEvent : IDomainEvent
 {
     /// <summary>
     /// Stable identity of this event instance, enabling deduplication and
-    /// idempotent handling (e.g. by an outbox or a retried consumer).
+    /// idempotent handling (e.g. by a handler that may see the same event
+    /// twice after a retry).
     /// Participates in record equality, so two events with identical payloads
     /// remain distinct occurrences.
     /// </summary>

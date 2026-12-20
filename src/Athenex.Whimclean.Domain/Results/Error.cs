@@ -130,13 +130,6 @@ public sealed record Error
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
 
-        if (type == ErrorType.None)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(type),
-                "A regular error cannot use the None type.");
-        }
-
         return new Error(code, description, type);
     }
 }

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Athenex.Whimclean.Domain.Entities;
 
 namespace Athenex.Whimclean.Domain.Tests.Entities;
@@ -38,6 +39,37 @@ public sealed class EntityTests
 
         Assert.Equal(first, first);
         Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public void Entities_WithDifferentIds_AreNotEqual()
+    {
+        var first = new TestEntity(Guid.NewGuid());
+        var second = new TestEntity(Guid.NewGuid());
+
+        Assert.False(first == second);
+        Assert.True(first != second);
+    }
+
+    [Fact]
+    public void EqualityOperators_TolerateNull()
+    {
+        var entity = new TestEntity(Guid.NewGuid());
+        TestEntity? missing = null;
+
+        Assert.True(missing == null);
+        Assert.False(entity == null);
+        Assert.False(null == entity);
+        Assert.True(entity != null);
+        Assert.False(entity.Equals(null));
+    }
+
+    [Fact]
+    public void TransientEntity_HashCode_IsReferenceBased()
+    {
+        var entity = new TestEntity();
+
+        Assert.Equal(RuntimeHelpers.GetHashCode(entity), entity.GetHashCode());
     }
 
     private sealed class TestEntity : Entity<Guid>

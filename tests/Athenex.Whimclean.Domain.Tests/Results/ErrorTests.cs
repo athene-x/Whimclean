@@ -25,6 +25,14 @@ public sealed class ErrorTests
             () => Error.Validation("Code", description!));
     }
 
+    [Fact]
+    public void None_HasNoneTypeAndBlankText()
+    {
+        Assert.Equal(ErrorType.None, Error.None.Type);
+        Assert.Equal(string.Empty, Error.None.Code);
+        Assert.Equal(string.Empty, Error.None.Description);
+    }
+
     [Theory]
     [InlineData(ErrorType.Failure)]
     [InlineData(ErrorType.Validation)]

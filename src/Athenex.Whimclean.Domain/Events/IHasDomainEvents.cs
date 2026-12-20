@@ -1,9 +1,11 @@
 namespace Athenex.Whimclean.Domain.Events;
 
 /// <summary>
-/// The infrastructure-facing surface for collecting domain events: the
-/// dispatcher reads <see cref="DomainEvents" /> after the unit of work
-/// commits and then calls <see cref="ClearDomainEvents" />. Domain code
+/// The infrastructure-facing surface for collecting domain events. The
+/// unit of work takes the events in <see cref="DomainEvents" /> before it
+/// saves, calls <see cref="ClearDomainEvents" /> once the save succeeds,
+/// and then dispatches the events it took. Events that handlers raise
+/// during dispatch therefore stay queued for the next commit. Domain code
 /// only raises events; it never clears them.
 /// </summary>
 public interface IHasDomainEvents
@@ -15,9 +17,10 @@ public interface IHasDomainEvents
     IReadOnlyCollection<IDomainEvent> DomainEvents { get; }
 
     /// <summary>
-    /// Empties <see cref="DomainEvents" /> after the pending events have
-    /// been dispatched. Intended for the infrastructure only; calling it
-    /// early discards undispatched events.
+    /// Empties <see cref="DomainEvents" /> once the unit of work has saved
+    /// and taken the pending events for dispatch. Intended for the
+    /// infrastructure only; calling it at any other time discards events
+    /// that were never dispatched.
     /// </summary>
     void ClearDomainEvents();
 }

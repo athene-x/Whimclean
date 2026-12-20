@@ -38,6 +38,18 @@ public sealed class AggregateRootTests
         Assert.Empty(aggregate.DomainEvents);
     }
 
+    [Fact]
+    public void DomainEvents_IsLiveView()
+    {
+        var aggregate = new TestAggregate(Guid.NewGuid());
+        var view = aggregate.DomainEvents;
+        var domainEvent = new TestDomainEvent("later");
+
+        aggregate.Raise(domainEvent);
+
+        Assert.Equal([domainEvent], view);
+    }
+
     private sealed class TestAggregate(Guid id) : AggregateRoot<Guid>(id)
     {
         public void Raise(IDomainEvent domainEvent) => RaiseDomainEvent(domainEvent);

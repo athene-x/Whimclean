@@ -49,9 +49,10 @@ public abstract class AggregateRoot<TId> : Entity<TId>, IAggregateRoot<TId>
 
     /// <summary>
     /// Queues an event for dispatch after the unit of work commits.
-    /// Raising does not publish anything by itself; the infrastructure
-    /// dispatches and then clears the queue via
-    /// <see cref="IHasDomainEvents" />.
+    /// Raising does not publish anything by itself: the infrastructure
+    /// takes the queued events, clears the queue through
+    /// <see cref="IHasDomainEvents" /> once the save succeeds, and then
+    /// dispatches the events it took.
     /// </summary>
     /// <param name="domainEvent">The event to queue; must not be null.</param>
     /// <exception cref="ArgumentNullException">

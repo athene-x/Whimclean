@@ -39,6 +39,7 @@ After every change run the full build and the full test suite on the slnx, not o
 - `IActivatable` fails open: never add a global filter for it; front-facing queries opt in with `WhereActive`.
 - `FilterTerm` values are stored verbatim (no trimming).
 - The in-process domain-event dispatcher is sequential and fail-fast.
+- There is no outbox: domain events are dispatched in process after the save, at most once.
 - The library stores no users, credentials or tokens.
 
 ## Commits and releases

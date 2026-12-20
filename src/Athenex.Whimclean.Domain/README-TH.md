@@ -37,7 +37,7 @@ public sealed class Order : AggregateRoot<Guid>
 - `Entity<TId>` เปรียบเทียบ entity ด้วย runtime type กับ `Id` entity สองตัวที่ id ยังเป็นค่า default จะไม่เท่ากันเสมอ
 - `DomainEvent` เป็น abstract record ที่ให้ `EventId` แบบ version 7 กับทุก event
 
-Infrastructure อ่าน `DomainEvents` และเรียก `ClearDomainEvents()` หลังจาก dispatch สำเร็จ
+unit of work เก็บ `DomainEvents` ที่ค้างอยู่ไว้ก่อนบันทึก เรียก `ClearDomainEvents()` เมื่อบันทึกสำเร็จ แล้วจึง dispatch event ที่เก็บไว้ event ที่ handler raise ระหว่าง dispatch จะค้างอยู่บน aggregate รอ commit ครั้งถัดไป
 
 `ClearDomainEvents()` implement แบบ explicit บน `IHasDomainEvents` จึงเรียกได้ผ่าน interface นั้นเท่านั้น และไม่ปรากฏบน public surface ของ aggregate
 
@@ -68,7 +68,7 @@ factory ของ error แต่ละตัวกำหนด `ErrorType` ท�
 อ่านและต่อ result ดังนี้:
 
 - ตรวจ `IsSuccess` หรือ `IsFailure` ก่อนอ่าน `Result<TValue>.Value` ซึ่งจะ throw เมื่อผลลัพธ์ล้มเหลว
-- ค่าและ error แปลงเป็น result ได้โดยนัย (implicit)
+- ค่าและ error แปลงเป็น result ได้โดยนัย (implicit) แต่ C# ไม่ใช้ conversion ที่ผู้ใช้กำหนดกับค่าที่มี type เป็น interface ถ้า expression มี type เป็น interface (เช่นตัวแปรที่ประกาศเป็น `IReadOnlyList<T>`) ให้เขียน `Result<IReadOnlyList<T>>.Success(items)`
 - `Match`, `Map` กับ `Bind` ต่อ result เป็นลูกโซ่ได้โดยไม่ต้องแกะค่าออก
 
 ## behavior
@@ -110,6 +110,6 @@ aggregate ที่ต้องใช้ค่าเช่น `CreatedAt` ใน
 | Method | สิ่งที่ทำ |
 | --- | --- |
 | `NormalizeWhitespace` | ตัดช่องว่างหัวท้าย และยุบช่องว่างที่ติดกันให้เหลือช่องว่างเดียว |
-| `NormalizeSlug` | ทำเพิ่มโดยแปลงค่าเป็นตัวพิมพ์เล็ก และเปลี่ยนช่องว่าง ขีดกลาง และขีดล่างให้เป็นขีดกลางเดียว ใช้กับค่าที่จะไปอยู่ใน URL หรือ DNS label |
+| `NormalizeSlug` | ทำเพิ่มโดยแปลงค่าเป็นตัวพิมพ์เล็ก และเปลี่ยนช่องว่าง ขีดกลาง และขีดล่างให้เป็นขีดกลางเดียว โดยไม่มีขีดกลางที่หัวหรือท้าย ตัวอักษรอื่นผ่านไปตามเดิมและผลลัพธ์อาจเป็นสตริงว่าง จึงต้องตรวจผลลัพธ์กับชุดตัวอักษรที่ต้องการเอง (เช่นก่อนใช้เป็น DNS label) |
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean

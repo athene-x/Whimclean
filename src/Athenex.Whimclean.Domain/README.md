@@ -37,7 +37,7 @@ public sealed class Order : AggregateRoot<Guid>
 - `Entity<TId>` compares entities by runtime type and `Id`. Two entities whose id is still the default are never equal.
 - `DomainEvent` is an abstract record that gives every event a version 7 `EventId`.
 
-Infrastructure reads `DomainEvents` and calls `ClearDomainEvents()` after successful dispatch.
+The unit of work takes the pending `DomainEvents` before it saves, calls `ClearDomainEvents()` once the save succeeds, and then dispatches the events it took. Events that handlers raise during dispatch stay on the aggregate for the next commit.
 
 `ClearDomainEvents()` is implemented explicitly on `IHasDomainEvents`, so it is reachable only through that interface and stays off the aggregate's public surface.
 
@@ -68,7 +68,7 @@ Each error factory sets the matching `ErrorType`:
 Read and combine results as follows:
 
 - Check `IsSuccess` or `IsFailure` before reading `Result<TValue>.Value`, which throws on a failed result.
-- Values and errors convert implicitly to results.
+- Values and errors convert implicitly to results. C# applies no user-defined conversion from an interface type, so when the expression's type is an interface (for example a variable typed `IReadOnlyList<T>`), write `Result<IReadOnlyList<T>>.Success(items)`.
 - `Match`, `Map` and `Bind` chain results without unwrapping them.
 
 ## Behaviors
@@ -110,6 +110,6 @@ This package contains no EF Core, ASP.NET Core, Identity, PostgreSQL, or multite
 | Method | What it does |
 | --- | --- |
 | `NormalizeWhitespace` | Trims and collapses runs of whitespace into single spaces. |
-| `NormalizeSlug` | Additionally lower-cases the value and turns whitespace, hyphens and underscores into single hyphens. For values that end up in URLs or DNS labels. |
+| `NormalizeSlug` | Additionally lower-cases the value and turns whitespace, hyphens and underscores into single hyphens, with none at either end. Other characters pass through and the result can be empty, so validate it against the character set you need (for example before using it as a DNS label). |
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

@@ -8,6 +8,7 @@ public sealed class TextNormalizerTests
     [InlineData("  Acme   Corp \t Ltd ", "Acme Corp Ltd")]
     [InlineData("single", "single")]
     [InlineData("   ", "")]
+    [InlineData("a\r\nb\u00A0\u00A0c", "a b c")]
     public void NormalizeWhitespace_TrimsAndCollapses(string input, string expected)
     {
         Assert.Equal(expected, TextNormalizer.NormalizeWhitespace(input));
@@ -18,6 +19,7 @@ public sealed class TextNormalizerTests
     [InlineData("my__slug--here", "my-slug-here")]
     [InlineData("-leading and trailing-", "leading-and-trailing")]
     [InlineData("Ünïcode Name", "ünïcode-name")]
+    [InlineData(" -_- ", "")]
     public void NormalizeSlug_LowercasesAndHyphenates(string input, string expected)
     {
         Assert.Equal(expected, TextNormalizer.NormalizeSlug(input));

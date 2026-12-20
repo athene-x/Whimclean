@@ -2,8 +2,9 @@ namespace Athenex.Whimclean.Domain.Text;
 
 /// <summary>
 /// Normalizes user-entered text before it becomes part of a domain value,
-/// so names compare consistently and slugs are safe in URLs and DNS
-/// labels.
+/// so equal-looking input is stored the same way. The methods do not
+/// restrict the character set: callers that need one (for example a slug
+/// used as a DNS label) validate the result.
 /// </summary>
 public static class TextNormalizer
 {
@@ -27,7 +28,9 @@ public static class TextNormalizer
     /// Lower-cases <paramref name="value" /> and turns every run of
     /// whitespace, hyphens and underscores into a single hyphen, with no
     /// leading or trailing hyphen. Other characters pass through, so
-    /// callers that need a strict character set validate the result.
+    /// callers that need a strict character set validate the result. The
+    /// result is empty when <paramref name="value" /> holds only
+    /// whitespace, hyphens and underscores.
     /// </summary>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="value" /> is <see langword="null" />.
