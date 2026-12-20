@@ -655,7 +655,7 @@ builder.Services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(
 builder.Services.AddHttpAuditRequestContext();
 ```
 
-`AddAuditing` must run before `AddUnitOfWorkBehavior` so the audit behavior wraps the unit of work and sees the committed outcome. `AddHttpAuditRequestContext` from `Auditing.AspNetCore` replaces the default `NullAuditRequestContext` with the request's actor name, correlation id (`X-Correlation-Id`, `X-Request-Id` or the trace identifier), remote address and user agent. `AddEntityFrameworkCoreAuditLog` from `Auditing.EntityFrameworkCore` registers the writer, which commits each entry through its own context; apply `AuditLogConfiguration<Guid, Guid>` in the context that owns the migrations so the `AuditLogs` table exists. An application that stores entries elsewhere registers its own `IAuditLogWriter<TUserId, TTenantId>` instead.
+`AddAuditing` places the audit behavior ahead of every pipeline behavior already registered, so it wraps the unit of work and sees the committed outcome whichever of the two is called first. `AddHttpAuditRequestContext` from `Auditing.AspNetCore` replaces the default `NullAuditRequestContext` with the request's actor name, correlation id (`X-Correlation-Id`, `X-Request-Id` or the trace identifier), remote address and user agent. `AddEntityFrameworkCoreAuditLog` from `Auditing.EntityFrameworkCore` registers the writer, which commits each entry through its own context; apply `AuditLogConfiguration<Guid, Guid>` in the context that owns the migrations so the `AuditLogs` table exists. An application that stores entries elsewhere registers its own `IAuditLogWriter<TUserId, TTenantId>` instead.
 
 ## Multitenancy
 

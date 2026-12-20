@@ -41,6 +41,7 @@
     <Project Path="tests/Athenex.Whimclean.Api.AspNetCore.Multitenancy.Tests/Athenex.Whimclean.Api.AspNetCore.Multitenancy.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Api.FastEndpoints.Tests/Athenex.Whimclean.Api.FastEndpoints.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Auditing.Tests/Athenex.Whimclean.Auditing.Tests.csproj" />
+    <Project Path="tests/Athenex.Whimclean.Auditing.Generator.Tests/Athenex.Whimclean.Auditing.Generator.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Auditing.AspNetCore.Tests/Athenex.Whimclean.Auditing.AspNetCore.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Auditing.EntityFrameworkCore.Tests/Athenex.Whimclean.Auditing.EntityFrameworkCore.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Infrastructure.Email.Smtp.Tests/Athenex.Whimclean.Infrastructure.Email.Smtp.Tests.csproj" />

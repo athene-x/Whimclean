@@ -26,7 +26,7 @@ using Athenex.Whimclean.Mediator;
 using Microsoft.EntityFrameworkCore;
 
 services
-    .AddAuditing<Guid, Guid>()          // before AddUnitOfWorkBehavior
+    .AddAuditing<Guid, Guid>()
     .AddMediatorDomainEventDispatcher()
     .AddUnitOfWorkBehavior();
 services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(   // Athenex.Whimclean.Auditing.EntityFrameworkCore
@@ -34,7 +34,9 @@ services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(   // Athenex.Whimclean.Audi
 services.AddHttpAuditRequestContext();                 // Athenex.Whimclean.Auditing.AspNetCore
 ```
 
-- `AddAuditing` must come before `AddUnitOfWorkBehavior`. Mediator runs behaviors in registration order, and the audit behavior has to wrap the unit of work to see the committed outcome.
+- Mediator runs behaviors in registration order, the first one outermost. The audit behavior has to wrap the unit of work to see the committed outcome, so `AddAuditing` places it ahead of every pipeline behavior already registered, whichever is called first.
+- Other behaviors, such as validation, therefore run inside the audit behavior too. A command rejected by one of them is recorded as `Failed`.
+- A behavior registered after `AddAuditing` also runs inside it. Only a behavior inserted at the front of the collection by hand ends up outside it.
 - The `IAuditLogWriter<TUserId, TTenantId>` is registered separately, by `AddEntityFrameworkCoreAuditLog` or by the application. The example uses the EF Core package. A hand-written writer, as in "Implement the writer" below, is registered with `services.AddScoped<IAuditLogWriter<Guid, Guid>, AuditLogWriter>()` instead.
 
 `AddAuditing<TUserId, TTenantId>` takes two type arguments: the local user id and the tenant id. Both are value types. It registers each of these unless one is already registered:

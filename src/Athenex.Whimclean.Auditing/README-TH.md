@@ -26,7 +26,7 @@ using Athenex.Whimclean.Mediator;
 using Microsoft.EntityFrameworkCore;
 
 services
-    .AddAuditing<Guid, Guid>()          // before AddUnitOfWorkBehavior
+    .AddAuditing<Guid, Guid>()
     .AddMediatorDomainEventDispatcher()
     .AddUnitOfWorkBehavior();
 services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(   // Athenex.Whimclean.Auditing.EntityFrameworkCore
@@ -34,7 +34,9 @@ services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(   // Athenex.Whimclean.Audi
 services.AddHttpAuditRequestContext();                 // Athenex.Whimclean.Auditing.AspNetCore
 ```
 
-- `AddAuditing` ต้องมาก่อน `AddUnitOfWorkBehavior` เพราะ Mediator รัน behavior ตามลำดับการลงทะเบียน และ audit behavior ต้องห่อ unit of work ไว้ จึงจะเห็นผลลัพธ์ที่ commit แล้ว
+- Mediator รัน behavior ตามลำดับการลงทะเบียน ตัวแรกอยู่นอกสุด audit behavior ต้องห่อ unit of work ไว้จึงจะเห็นผลลัพธ์ที่ commit แล้ว `AddAuditing` จึงวางมันไว้ก่อน pipeline behavior ทุกตัวที่ลงทะเบียนไว้แล้ว ไม่ว่าจะเรียกตัวไหนก่อน
+- behavior อื่น เช่น validation จึงทำงานอยู่ด้านใน audit behavior ด้วย command ที่ถูก behavior เหล่านั้นปฏิเสธจะถูกบันทึกเป็น `Failed`
+- behavior ที่ลงทะเบียนหลัง `AddAuditing` ก็อยู่ด้านในเช่นกัน มีเพียง behavior ที่แทรกไว้หน้าสุดของ collection เองเท่านั้นที่อยู่ด้านนอก
 - `IAuditLogWriter<TUserId, TTenantId>` ลงทะเบียนแยกต่างหาก โดย `AddEntityFrameworkCoreAuditLog` หรือโดยแอปพลิเคชัน ตัวอย่างนี้ใช้แพ็กเกจ EF Core ถ้าใช้ writer ที่เขียนเอง ตามหัวข้อ "สร้าง writer" ด้านล่าง ให้ลงทะเบียนด้วย `services.AddScoped<IAuditLogWriter<Guid, Guid>, AuditLogWriter>()` แทน
 
 `AddAuditing<TUserId, TTenantId>` รับ type argument สองตัว คือ local user id และ tenant id ทั้งคู่เป็น value type method นี้ลงทะเบียนแต่ละอย่างต่อไปนี้ เว้นแต่มีการลงทะเบียนไว้แล้ว:

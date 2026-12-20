@@ -93,3 +93,20 @@ internal sealed class SnapshotRecorder(IAuditChangeCollector changes) : IAuditLo
         return ValueTask.CompletedTask;
     }
 }
+
+internal sealed class ClosedBehavior : IPipelineBehavior<RenameThingCommand, Result>
+{
+    public ValueTask<Result> Handle(
+        RenameThingCommand message,
+        MessageHandlerDelegate<RenameThingCommand, Result> next,
+        CancellationToken cancellationToken) => next(message, cancellationToken);
+}
+
+internal sealed class OpenBehavior<TMessage, TResponse> : IPipelineBehavior<TMessage, TResponse>
+    where TMessage : IMessage
+{
+    public ValueTask<TResponse> Handle(
+        TMessage message,
+        MessageHandlerDelegate<TMessage, TResponse> next,
+        CancellationToken cancellationToken) => next(message, cancellationToken);
+}

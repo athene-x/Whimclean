@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Auditing</Title>
     <Description>Audit log for Whimclean applications: an audit entry entity, a Mediator pipeline behavior that records every audited command's outcome outside its unit of work, and a change collector fed by domain events.</Description>
     <PackageTags>auditing;audit-log;mediator;pipeline-behavior;compliance</PackageTags>
-    <PackageReleaseNotes>2.3.0: behavior change: the default AuditChangeCollector keeps each audited command's changes, entity reference and tenant in a frame of its own, so an entry no longer picks up what earlier commands in the same scope reported, and a value set outside any audited command is no longer picked up; adds an AuditCommandBehavior constructor that takes the collector.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: behavior change: the default AuditChangeCollector keeps each audited command's changes, entity reference and tenant in a frame of its own, so an entry no longer picks up what earlier commands in the same scope reported, and a value set outside any audited command is no longer picked up; adds an AuditCommandBehavior constructor that takes the collector. Behavior change: AddAuditing places the audit behavior ahead of every pipeline behavior already registered, so it wraps the unit of work whichever is called first, and behaviors such as validation now run inside it, so a command they reject is recorded as Failed.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

@@ -7,10 +7,10 @@ namespace Athenex.Whimclean.Auditing;
 /// <summary>
 /// Wraps every <see cref="IAuditedCommand" /> and records its outcome:
 /// success, a failed <see cref="Result" /> with its error code, or an
-/// exception with its type name (which is rethrown). Register it before
-/// the unit-of-work behavior so it runs outside the transaction and sees
-/// the committed outcome; <c>AddAuditing</c> does this when called before
-/// <c>AddUnitOfWorkBehavior</c>.
+/// exception with its type name (which is rethrown). It must run outside
+/// the unit-of-work behavior to see the committed outcome;
+/// <c>AddAuditing</c> places it ahead of every pipeline behavior already
+/// registered.
 /// </summary>
 /// <typeparam name="TMessage">Command being handled.</typeparam>
 /// <typeparam name="TResponse">Handler response type.</typeparam>

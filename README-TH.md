@@ -654,7 +654,7 @@ builder.Services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(
 builder.Services.AddHttpAuditRequestContext();
 ```
 
-`AddAuditing` ต้องเรียกก่อน `AddUnitOfWorkBehavior` เพื่อให้ audit behavior ครอบ unit of work และเห็นผลลัพธ์ที่ commit แล้ว `AddHttpAuditRequestContext` จาก `Auditing.AspNetCore` แทนที่ `NullAuditRequestContext` ค่าเริ่มต้นด้วยชื่อ actor, correlation id (`X-Correlation-Id`, `X-Request-Id` หรือ trace identifier), ที่อยู่ปลายทาง และ user agent ของ request `AddEntityFrameworkCoreAuditLog` จาก `Auditing.EntityFrameworkCore` ลงทะเบียน writer ซึ่ง commit แต่ละรายการผ่าน context ของตัวเอง; ให้ใช้ `AuditLogConfiguration<Guid, Guid>` ใน context ที่เป็นเจ้าของ migration เพื่อให้มีตาราง `AuditLogs` แอปพลิเคชันที่เก็บรายการไว้ที่อื่นลงทะเบียน `IAuditLogWriter<TUserId, TTenantId>` ของตัวเองแทน
+`AddAuditing` วาง audit behavior ไว้ก่อน pipeline behavior ทุกตัวที่ลงทะเบียนไว้แล้ว audit behavior จึงครอบ unit of work และเห็นผลลัพธ์ที่ commit แล้ว ไม่ว่าจะเรียกตัวไหนก่อน `AddHttpAuditRequestContext` จาก `Auditing.AspNetCore` แทนที่ `NullAuditRequestContext` ค่าเริ่มต้นด้วยชื่อ actor, correlation id (`X-Correlation-Id`, `X-Request-Id` หรือ trace identifier), ที่อยู่ปลายทาง และ user agent ของ request `AddEntityFrameworkCoreAuditLog` จาก `Auditing.EntityFrameworkCore` ลงทะเบียน writer ซึ่ง commit แต่ละรายการผ่าน context ของตัวเอง; ให้ใช้ `AuditLogConfiguration<Guid, Guid>` ใน context ที่เป็นเจ้าของ migration เพื่อให้มีตาราง `AuditLogs` แอปพลิเคชันที่เก็บรายการไว้ที่อื่นลงทะเบียน `IAuditLogWriter<TUserId, TTenantId>` ของตัวเองแทน
 
 ## multitenancy
 

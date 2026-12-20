@@ -68,4 +68,44 @@ public sealed class DependencyInjectionTests
             entry => Assert.Equal("""[{"field":"a","oldValue":1,"newValue":2}]""", entry.Changes),
             entry => Assert.Equal("""[{"field":"b","oldValue":1,"newValue":2}]""", entry.Changes));
     }
+
+    [Fact]
+    public void AddAuditing_PlacesTheBehaviorAheadOfPipelineBehaviorsRegisteredEarlier()
+    {
+        var services = new ServiceCollection();
+        services.AddKeyedScoped<IPipelineBehavior<RenameThingCommand, Result>, ClosedBehavior>("keyed");
+        services.AddScoped<IPipelineBehavior<RenameThingCommand, Result>, ClosedBehavior>();
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(OpenBehavior<,>));
+
+        services.AddAuditing<Guid, Guid>();
+        services.AddAuditing<Guid, Guid>();
+
+        var behaviors = services
+            .Where(descriptor => !descriptor.IsKeyedService &&
+                (descriptor.ServiceType == typeof(IPipelineBehavior<,>) ||
+                    descriptor.ServiceType == typeof(IPipelineBehavior<RenameThingCommand, Result>)))
+            .Select(descriptor => descriptor.ImplementationType)
+            .ToArray();
+        Assert.Equal([typeof(AuditCommandBehavior<,>), typeof(ClosedBehavior), typeof(OpenBehavior<,>)], behaviors);
+    }
+
+    [Fact]
+    public void AddAuditing_ResolvesTheBehaviorFirst()
+    {
+        var services = new ServiceCollection();
+        services.AddScoped<IPipelineBehavior<RenameThingCommand, Result>, ClosedBehavior>();
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(OpenBehavior<,>));
+        services.AddSingleton<ICurrentUser<Guid>>(new FixedCurrentUser(null));
+        services.AddSingleton<IAuditLogWriter<Guid, Guid>>(new RecordingWriter());
+
+        services.AddAuditing<Guid, Guid>();
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        Assert.Collection(
+            scope.ServiceProvider.GetServices<IPipelineBehavior<RenameThingCommand, Result>>(),
+            behavior => Assert.IsType<AuditCommandBehavior<RenameThingCommand, Result>>(behavior),
+            behavior => Assert.IsType<ClosedBehavior>(behavior),
+            behavior => Assert.IsType<OpenBehavior<RenameThingCommand, Result>>(behavior));
+    }
 }
