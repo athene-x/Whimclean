@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Athenex.Whimclean.Domain.Results;
+using Athenex.Whimclean.Infrastructure.DomainEvents;
 using Mediator;
 
 namespace Athenex.Whimclean.Auditing;
@@ -7,7 +8,11 @@ namespace Athenex.Whimclean.Auditing;
 /// <summary>
 /// Wraps every <see cref="IAuditedCommand" /> and records its outcome:
 /// success, a failed <see cref="Result" /> with its error code, or an
-/// exception with its type name (which is rethrown). It must run outside
+/// exception with its type name (which is rethrown). A
+/// <see cref="DomainEventDispatchException" /> means the commit succeeded
+/// and only delivering its domain events failed, so it is recorded as
+/// <see cref="AuditResult.Success" /> with the collected changes and the
+/// exception type name as the error code, then rethrown. It must run outside
 /// the unit-of-work behavior to see the committed outcome;
 /// <c>AddAuditing</c> places it ahead of every pipeline behavior already
 /// registered.
@@ -64,6 +69,17 @@ public sealed class AuditCommandBehavior<TMessage, TResponse>
         try
         {
             response = await next(message, cancellationToken);
+        }
+        catch (DomainEventDispatchException exception)
+        {
+            // The data is already committed; only event delivery failed.
+            await _recorder.RecordAsync(
+                descriptor,
+                AuditResult.Success,
+                exception.GetType().Name,
+                createdId: null,
+                CancellationToken.None);
+            throw;
         }
         catch (Exception exception)
         {

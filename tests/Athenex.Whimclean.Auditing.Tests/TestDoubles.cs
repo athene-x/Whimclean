@@ -77,7 +77,7 @@ internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
 
 internal sealed class SnapshotRecorder(IAuditChangeCollector changes) : IAuditLogRecorder
 {
-    public List<(string Action, string[] Fields, string? EntityReference)> Records { get; } = [];
+    public List<(string Action, AuditResult Result, string? ErrorCode, string[] Fields, string? EntityReference)> Records { get; } = [];
 
     public ValueTask RecordAsync(
         AuditDescriptor descriptor,
@@ -88,6 +88,8 @@ internal sealed class SnapshotRecorder(IAuditChangeCollector changes) : IAuditLo
     {
         Records.Add((
             descriptor.Action,
+            result,
+            errorCode,
             changes.Changes.Select(change => change.Field).ToArray(),
             changes.EntityReference));
         return ValueTask.CompletedTask;

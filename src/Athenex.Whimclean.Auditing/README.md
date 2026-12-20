@@ -14,7 +14,7 @@ dotnet add package Athenex.Whimclean.Auditing.AspNetCore            # in the API
 dotnet add package Athenex.Whimclean.Auditing.EntityFrameworkCore   # EF Core storage
 ```
 
-The package depends on `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain` and `Mediator.Abstractions`. The application supplies the Mediator source generator, as it does for `Athenex.Whimclean.Mediator`.
+The package depends on `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain`, `Athenex.Whimclean.Infrastructure` and `Mediator.Abstractions`. The application supplies the Mediator source generator, as it does for `Athenex.Whimclean.Mediator`.
 
 ## Register
 
@@ -161,7 +161,7 @@ Give the text columns the `AuditLog<,>.Maximum…Length` sizes. The entity trims
 | `Id`, `OccurredAt` | A version 7 `Guid` and the `TimeProvider` clock, normalized to UTC. |
 | `ActorId`, `ActorName`, `ActorType` | `ICurrentUser<TUserId>` and the request context's actor name, falling back to the user id as text. `system` when neither knows the caller. |
 | `Action`, `EntityType`, `EntityId`, `EntityReference`, `TenantId`, `Reason`, `Metadata` | The descriptor, completed by the collector. |
-| `Result`, `ErrorCode` | `AuditResult.Success`, or `AuditResult.Failed` with the failed `Result`'s error code or the exception type name. |
+| `Result`, `ErrorCode` | `AuditResult.Success`, or `AuditResult.Failed` with the failed `Result`'s error code or the exception type name. A success with `DomainEventDispatchException` as its error code was committed, but its domain events were not all delivered. |
 | `Changes` | The collector's changes as a JSON array, on success only. |
 | `CorrelationId`, `IpAddress`, `UserAgent` | The request context. |
 
@@ -169,6 +169,8 @@ Give the text columns the `AuditLog<,>.Maximum…Length` sizes. The entity trims
 
 - The audit write itself is not cancellable. An outcome that happened is always recorded.
 - An exception from the handler is recorded and then rethrown.
+- A `DomainEventDispatchException` means the save committed and only an event handler failed afterwards. It is recorded as `Success` with the collected changes and `DomainEventDispatchException` as the error code, then rethrown. The response is lost, so a creating command's `EntityId` stays empty unless the descriptor names it.
+- That classification relies on the save being the commit. If the application wraps the save in a database transaction of its own and rolls it back after the exception, the entry still says `Success`.
 - Outside an HTTP request the `NullAuditRequestContext` stays in place. An entry whose caller is unknown is attributed to `system`.
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

@@ -11,7 +11,10 @@ public interface IAuditLogRecorder
     /// <summary>Records one outcome.</summary>
     /// <param name="descriptor">What the command did.</param>
     /// <param name="result">Whether it succeeded.</param>
-    /// <param name="errorCode">Error code or exception type of a failure.</param>
+    /// <param name="errorCode">
+    /// Error code or exception type of a failure, or of a failure after a
+    /// successful commit.
+    /// </param>
     /// <param name="createdId">
     /// Identifier a creating command returned, used when the descriptor
     /// names no entity id.

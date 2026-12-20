@@ -14,7 +14,7 @@ dotnet add package Athenex.Whimclean.Auditing.AspNetCore            # in the API
 dotnet add package Athenex.Whimclean.Auditing.EntityFrameworkCore   # EF Core storage
 ```
 
-แพ็กเกจนี้ขึ้นกับ `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain` และ `Mediator.Abstractions` แอปพลิเคชันเป็นผู้จัดหา Mediator source generator เช่นเดียวกับที่ทำสำหรับ `Athenex.Whimclean.Mediator`
+แพ็กเกจนี้ขึ้นกับ `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain`, `Athenex.Whimclean.Infrastructure` และ `Mediator.Abstractions` แอปพลิเคชันเป็นผู้จัดหา Mediator source generator เช่นเดียวกับที่ทำสำหรับ `Athenex.Whimclean.Mediator`
 
 ## ลงทะเบียน
 
@@ -161,7 +161,7 @@ map `Changes` และ `Metadata` เป็น JSON column โดย `AuditJson
 | `Id`, `OccurredAt` | `Guid` เวอร์ชัน 7 และนาฬิกาจาก `TimeProvider` ปรับเป็น UTC |
 | `ActorId`, `ActorName`, `ActorType` | `ICurrentUser<TUserId>` และชื่อผู้กระทำจาก request context ถ้าไม่มีชื่อ ใช้ user id ในรูปข้อความแทน เป็น `system` เมื่อทั้งคู่ไม่รู้ผู้เรียก |
 | `Action`, `EntityType`, `EntityId`, `EntityReference`, `TenantId`, `Reason`, `Metadata` | descriptor โดย collector เติมส่วนที่ขาด |
-| `Result`, `ErrorCode` | `AuditResult.Success` หรือ `AuditResult.Failed` พร้อม error code ของ `Result` ที่ล้มเหลว หรือชื่อชนิดของ exception |
+| `Result`, `ErrorCode` | `AuditResult.Success` หรือ `AuditResult.Failed` พร้อม error code ของ `Result` ที่ล้มเหลว หรือชื่อชนิดของ exception รายการที่เป็น success และมี error code เป็น `DomainEventDispatchException` หมายถึง commit แล้ว แต่ส่ง domain event ไม่ครบ |
 | `Changes` | การเปลี่ยนแปลงจาก collector ในรูป JSON array เฉพาะเมื่อสำเร็จ |
 | `CorrelationId`, `IpAddress`, `UserAgent` | request context |
 
@@ -169,6 +169,8 @@ map `Changes` และ `Metadata` เป็น JSON column โดย `AuditJson
 
 - การเขียน audit เองยกเลิกไม่ได้ ระบบบันทึกผลลัพธ์ที่เกิดขึ้นแล้วเสมอ
 - ระบบบันทึก exception จาก handler แล้ว throw ต่อ
+- `DomainEventDispatchException` หมายถึงการบันทึกข้อมูล commit แล้ว และมีเพียง event handler ที่ล้มเหลวหลังจากนั้น ระบบบันทึกเป็น `Success` พร้อมการเปลี่ยนแปลงที่เก็บได้ และใส่ error code เป็น `DomainEventDispatchException` แล้ว throw ต่อ ระบบไม่ได้รับ response กลับมา `EntityId` ของ command ที่สร้าง entity จึงว่าง เว้นแต่ descriptor ระบุไว้
+- การจัดประเภทนี้ถือว่าการบันทึกข้อมูลคือการ commit ถ้าแอปครอบการบันทึกด้วย database transaction ของตัวเองแล้ว roll back หลัง exception รายการก็ยังเป็น `Success`
 - นอก HTTP request `NullAuditRequestContext` ยังคงอยู่ รายการที่ไม่รู้ผู้เรียกจะระบุผู้กระทำเป็น `system`
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean

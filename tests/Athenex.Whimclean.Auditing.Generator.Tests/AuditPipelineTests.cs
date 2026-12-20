@@ -1,3 +1,4 @@
+using Athenex.Whimclean.Infrastructure.DomainEvents;
 using Athenex.Whimclean.Mediator;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
@@ -80,6 +81,24 @@ public sealed class AuditPipelineTests
                     $$"""[{"field":"name","oldValue":null,"newValue":"{{WidgetRenamedHandler.TagOnRename}}"}]""",
                     entry.Changes);
             });
+    }
+
+    [Fact]
+    public async Task DispatchFailureAfterTheCommit_IsRecordedAsSuccessWithItsErrorCode()
+    {
+        using var provider = BuildProvider(auditingFirst: true);
+        using var scope = provider.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        await Assert.ThrowsAsync<DomainEventDispatchException>(() =>
+            sender.Send(new RenameWidget(WidgetRenamedHandler.FailOnRename)).AsTask());
+
+        var entry = Assert.Single(provider.GetRequiredService<RecordingWriter>().Entries);
+        Assert.Equal(AuditResult.Success, entry.Result);
+        Assert.Equal(nameof(DomainEventDispatchException), entry.ErrorCode);
+        Assert.Equal(
+            $$"""[{"field":"name","oldValue":null,"newValue":"{{WidgetRenamedHandler.FailOnRename}}"}]""",
+            entry.Changes);
     }
 
     internal static ServiceProvider BuildProvider(bool auditingFirst, Action<IServiceCollection>? configure = null)

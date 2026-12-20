@@ -92,7 +92,11 @@ public sealed class AuditLog<TUserId, TTenantId> : Entity<Guid>
     /// <summary>Outcome of the command.</summary>
     public AuditResult Result { get; private set; }
 
-    /// <summary>Error code of a failed command, or the exception type name.</summary>
+    /// <summary>
+    /// Error code of a failed command, or the exception type name; on a
+    /// successful entry, the type name of a failure after the commit, such
+    /// as a domain event dispatch failure.
+    /// </summary>
     public string? ErrorCode { get; private set; }
 
     /// <summary>Identifier tying the entry to request logs.</summary>

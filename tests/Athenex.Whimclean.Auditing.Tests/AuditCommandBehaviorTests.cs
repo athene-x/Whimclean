@@ -1,4 +1,5 @@
 using Athenex.Whimclean.Domain.Results;
+using Athenex.Whimclean.Infrastructure.DomainEvents;
 
 namespace Athenex.Whimclean.Auditing.Tests;
 
@@ -156,5 +157,27 @@ public sealed class AuditCommandBehaviorTests
             CancellationToken.None).AsTask());
 
         Assert.Empty(collector.Changes);
+    }
+
+    [Fact]
+    public async Task Handle_RecordsADispatchFailureAfterTheCommitAsSuccessAndRethrows()
+    {
+        var collector = new AuditChangeCollector();
+        var recorder = new SnapshotRecorder(collector);
+        var behavior = new AuditCommandBehavior<RenameThingCommand, Result>(recorder, collector);
+
+        await Assert.ThrowsAsync<DomainEventDispatchException>(() => behavior.Handle(
+            new RenameThingCommand(Guid.NewGuid()),
+            (_, _) =>
+            {
+                collector.Add("name", "old", "new");
+                throw new DomainEventDispatchException([], new InvalidOperationException("handler"));
+            },
+            CancellationToken.None).AsTask());
+
+        var record = Assert.Single(recorder.Records);
+        Assert.Equal(AuditResult.Success, record.Result);
+        Assert.Equal(nameof(DomainEventDispatchException), record.ErrorCode);
+        Assert.Equal(["name"], record.Fields);
     }
 }

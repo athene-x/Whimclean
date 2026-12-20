@@ -50,9 +50,16 @@ public sealed class WidgetRenamedHandler(IAuditChangeCollector collector, ISende
 {
     public const string TagOnRename = "tag-me";
 
+    public const string FailOnRename = "fail-me";
+
     protected override async ValueTask HandleAsync(WidgetRenamed domainEvent, CancellationToken cancellationToken)
     {
         collector.Add("name", null, domainEvent.Name);
+
+        if (domainEvent.Name == FailOnRename)
+        {
+            throw new InvalidOperationException("The handler failed.");
+        }
 
         if (domainEvent.Name == TagOnRename)
         {
@@ -95,9 +102,16 @@ public sealed class FakeUnitOfWork(IDomainEventDispatcher dispatcher) : IUnitOfW
         var events = _pending.ToArray();
         _pending.Clear();
 
-        foreach (var domainEvent in events)
+        for (var index = 0; index < events.Length; index++)
         {
-            await dispatcher.DispatchAsync(domainEvent, CancellationToken.None);
+            try
+            {
+                await dispatcher.DispatchAsync(events[index], CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                throw new DomainEventDispatchException(events[index..], exception);
+            }
         }
     }
 }
