@@ -106,7 +106,7 @@ Options are validated at startup:
 | `FindUserByEmailAsync` | Exact email match. Returns `Result<KeycloakUserLookup>`, with `KeycloakUserLookup.NotFound` when none. |
 | `CreateUserAsync` | Creates an enabled user named by email, with the `VERIFY_EMAIL` and `UPDATE_PASSWORD` required actions. Returns the `KeycloakUser`, or `UserAlreadyExists` on a conflict. |
 | `RequiresPasswordSetupAsync` | Whether `UPDATE_PASSWORD` is still pending. |
-| `SendPasswordSetupEmailAsync` | Sends the actions email, redirecting to `PasswordSetupRedirectUrl` plus an optional path when that URL is configured. |
+| `SendPasswordSetupEmailAsync` | Sends the actions email, redirecting to `PasswordSetupRedirectUrl` plus an optional path when that URL is configured. The path must start with a single `/`; one that could move the link to another host, such as `//evil.example` or `@evil.example`, returns `InvalidReturnPath`. |
 | `UpdateUserNameAsync`, `SetUserEnabledAsync` | Read-modify-write of the user representation. |
 | `DeleteUserAsync` | Succeeds when the user is already gone. |
 
@@ -129,6 +129,7 @@ Every call returns a `Result` with one of the `KeycloakErrors` instead of throwi
 | `UserAlreadyExists` | A user with the email already exists. |
 | `UserNotFound` | The user no longer exists. |
 | `PasswordSetupEmailNotSent` | The password setup email could not be sent. |
+| `InvalidReturnPath` | The return path of `SendPasswordSetupEmailAsync` is not a path starting with a single `/`. A validation error, so it maps to 400. |
 
 ### Behavior
 

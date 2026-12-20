@@ -106,7 +106,7 @@ client ต้องมี service-account role `manage-users` และ `view-us
 | `FindUserByEmailAsync` | ค้นหา email ที่ตรงกันทุกตัวอักษร คืน `Result<KeycloakUserLookup>` โดยเป็น `KeycloakUserLookup.NotFound` เมื่อไม่พบ |
 | `CreateUserAsync` | สร้างผู้ใช้ที่เปิดใช้งาน ใช้ email เป็นชื่อ พร้อม required action `VERIFY_EMAIL` และ `UPDATE_PASSWORD` คืน `KeycloakUser` หรือ `UserAlreadyExists` เมื่อซ้ำ |
 | `RequiresPasswordSetupAsync` | บอกว่า `UPDATE_PASSWORD` ยังค้างอยู่หรือไม่ |
-| `SendPasswordSetupEmailAsync` | ส่ง actions email โดย redirect ไปยัง `PasswordSetupRedirectUrl` ต่อด้วย path ที่เลือกใส่ได้ เมื่อตั้งค่า URL นั้นไว้ |
+| `SendPasswordSetupEmailAsync` | ส่ง actions email โดย redirect ไปยัง `PasswordSetupRedirectUrl` ต่อด้วย path ที่เลือกใส่ได้ เมื่อตั้งค่า URL นั้นไว้ path ต้องขึ้นต้นด้วย `/` ตัวเดียว ถ้า path อาจพาลิงก์ไปยัง host อื่น เช่น `//evil.example` หรือ `@evil.example` จะได้ `InvalidReturnPath` |
 | `UpdateUserNameAsync`, `SetUserEnabledAsync` | อ่าน แก้ไข แล้วเขียน user representation กลับ |
 | `DeleteUserAsync` | สำเร็จแม้ผู้ใช้ไม่อยู่แล้ว |
 
@@ -129,6 +129,7 @@ client ต้องมี service-account role `manage-users` และ `view-us
 | `UserAlreadyExists` | มีผู้ใช้ที่ใช้ email นี้อยู่แล้ว |
 | `UserNotFound` | ผู้ใช้ไม่มีอยู่อีกแล้ว |
 | `PasswordSetupEmailNotSent` | ส่งemail ตั้งรหัสผ่านไม่ได้ |
+| `InvalidReturnPath` | return path ของ `SendPasswordSetupEmailAsync` ไม่ใช่ path ที่ขึ้นต้นด้วย `/` ตัวเดียว เป็น validation error จึง map เป็น 400 |
 
 ### พฤติกรรม
 

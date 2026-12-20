@@ -32,7 +32,12 @@ public interface IKeycloakUserAdministration
     /// <summary>
     /// Emails the user a link to verify their email and set a password.
     /// <paramref name="returnPath" /> is appended to the configured
-    /// redirect URL.
+    /// redirect URL. It must be a path that starts with a single
+    /// <c>/</c>, such as <c>/welcome?next=orders</c>; anything else, such
+    /// as <c>//evil.example</c> or <c>@evil.example</c>, which would move
+    /// the link to another host, returns
+    /// <see cref="KeycloakErrors.InvalidReturnPath" /> without calling
+    /// Keycloak.
     /// </summary>
     ValueTask<Result> SendPasswordSetupEmailAsync(
         string subject,

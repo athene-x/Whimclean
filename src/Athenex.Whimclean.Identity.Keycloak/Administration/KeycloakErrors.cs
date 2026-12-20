@@ -22,6 +22,14 @@ public static class KeycloakErrors
         "IdentityProvider.UserNotFound",
         "The user no longer exists in the identity provider.");
 
+    /// <summary>
+    /// The return path for the password setup link is not a path on the
+    /// configured redirect URL: it must start with a single <c>/</c>.
+    /// </summary>
+    public static readonly Error InvalidReturnPath = Error.Validation(
+        "IdentityProvider.InvalidReturnPath",
+        "The return path must be a path that starts with a single '/'.");
+
     /// <summary>The password setup email could not be sent.</summary>
     public static readonly Error PasswordSetupEmailNotSent = Error.Failure(
         "IdentityProvider.PasswordSetupEmailNotSent",

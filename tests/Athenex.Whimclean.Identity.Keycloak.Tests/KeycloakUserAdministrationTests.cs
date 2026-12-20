@@ -109,6 +109,43 @@ public sealed class KeycloakUserAdministrationTests
             request.RequestUri.Query);
     }
 
+    [Theory]
+    [InlineData("@evil.example")]
+    [InlineData("evil.example")]
+    [InlineData("//evil.example/path")]
+    [InlineData("/\\evil.example")]
+    [InlineData("/ok\r\nLocation: x")]
+    public async Task SendPasswordSetupEmailAsync_RejectsAReturnPathThatLeavesTheRedirect(string returnPath)
+    {
+        var (client, handler) = Create();
+
+        var result = await client.SendPasswordSetupEmailAsync("u1", returnPath);
+
+        Assert.Equal(KeycloakErrors.InvalidReturnPath, result.Error);
+        Assert.Empty(handler.Requests);
+        Assert.Equal(0, handler.TokenRequests);
+    }
+
+    [Fact]
+    public async Task SendPasswordSetupEmailAsync_AppendsTheReturnPathToACustomSchemeRedirect()
+    {
+        var (client, handler) = Create(new KeycloakAdminOptions
+        {
+            BaseUrl = Options.BaseUrl,
+            Realm = Options.Realm,
+            ClientId = Options.ClientId,
+            ClientSecret = Options.ClientSecret,
+            PasswordSetupClientId = "mobile",
+            PasswordSetupRedirectUrl = "myapp://auth"
+        });
+        handler.Enqueue(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        var result = await client.SendPasswordSetupEmailAsync("u1", "/done");
+
+        Assert.True(result.IsSuccess);
+        Assert.EndsWith("redirect_uri=myapp%3A%2F%2Fauth%2Fdone", Assert.Single(handler.Requests).RequestUri!.Query);
+    }
+
     [Fact]
     public async Task SetUserEnabledAsync_ReadsThenWritesTheUser()
     {

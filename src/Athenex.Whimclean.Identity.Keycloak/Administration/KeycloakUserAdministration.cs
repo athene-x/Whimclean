@@ -166,11 +166,16 @@ public sealed class KeycloakUserAdministration(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subject);
 
+        if (!TryBuildPasswordSetupQuery(returnPath, out var query))
+        {
+            return KeycloakErrors.InvalidReturnPath;
+        }
+
         try
         {
             using var response = await SendAsync(
                 HttpMethod.Put,
-                $"{UserUrl(subject)}/execute-actions-email{PasswordSetupQuery(returnPath)}",
+                $"{UserUrl(subject)}/execute-actions-email{query}",
                 JsonContent.Create(PasswordSetupActions),
                 cancellationToken);
 
@@ -290,20 +295,45 @@ public sealed class KeycloakUserAdministration(
 
     private string UserUrl(string subject) => $"{UsersUrl}/{Uri.EscapeDataString(subject)}";
 
-    private string PasswordSetupQuery(string? returnPath)
+    private bool TryBuildPasswordSetupQuery(string? returnPath, out string query)
     {
+        query = string.Empty;
+
+        // The path comes from the request, so it must stay a path: "//host",
+        // "/\host" and "@host" would otherwise move the link elsewhere.
+        if (returnPath is not null &&
+            (!returnPath.StartsWith('/') ||
+             returnPath.StartsWith("//", StringComparison.Ordinal) ||
+             returnPath.Contains('\\') ||
+             returnPath.Any(char.IsControl)))
+        {
+            return false;
+        }
+
         if (string.IsNullOrWhiteSpace(_options.PasswordSetupRedirectUrl))
         {
-            return string.Empty;
+            return true;
         }
 
         var redirectUrl = returnPath is null
             ? _options.PasswordSetupRedirectUrl
             : $"{_options.PasswordSetupRedirectUrl.TrimEnd('/')}{returnPath}";
 
-        return $"?client_id={Uri.EscapeDataString(_options.PasswordSetupClientId!)}" +
-               $"&redirect_uri={Uri.EscapeDataString(redirectUrl)}";
+        if (returnPath is not null && !HasSameOrigin(redirectUrl, _options.PasswordSetupRedirectUrl))
+        {
+            return false;
+        }
+
+        query = $"?client_id={Uri.EscapeDataString(_options.PasswordSetupClientId!)}" +
+                $"&redirect_uri={Uri.EscapeDataString(redirectUrl)}";
+        return true;
     }
+
+    private static bool HasSameOrigin(string url, string configuredUrl) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var actual) &&
+        Uri.TryCreate(configuredUrl, UriKind.Absolute, out var expected) &&
+        string.Equals(actual.Scheme, expected.Scheme, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(actual.Authority, expected.Authority, StringComparison.OrdinalIgnoreCase);
 
     private static KeycloakUser ToUser(KeycloakUserRepresentation user, string fallbackEmail)
     {
