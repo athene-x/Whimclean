@@ -51,6 +51,7 @@ Wrap tenant-scoped work in `using (AmbientCurrentTenant<Guid>.Begin(tenantId))`.
 - Disposing restores the previous tenant.
 - The caller vouches for the tenant, because no access validation happens there.
 - Disposing a scope twice has no further effect.
+- `Begin` rejects the default value of `TTenantId` (for example `Guid.Empty`), which names no tenant.
 
 The scope follows the async flow. Begin and dispose it in the same method: a scope opened inside an async method that returns the token does not reach the caller.
 

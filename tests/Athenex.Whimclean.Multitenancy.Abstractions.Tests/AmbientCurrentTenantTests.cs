@@ -73,6 +73,19 @@ public sealed class AmbientCurrentTenantTests
     }
 
     [Fact]
+    public void Begin_RejectsDefaultTenantId()
+    {
+        var guid = Assert.Throws<ArgumentException>(
+            () => AmbientCurrentTenant<Guid>.Begin(Guid.Empty));
+        var number = Assert.Throws<ArgumentException>(
+            () => AmbientCurrentTenant<int>.Begin(0));
+
+        Assert.Equal("tenantId", guid.ParamName);
+        Assert.Equal("tenantId", number.ParamName);
+        Assert.False(new AmbientCurrentTenant<Guid>().TryGetTenantId(out _));
+    }
+
+    [Fact]
     public void Dispose_Twice_DoesNotOverrideALaterScope()
     {
         var currentTenant = new AmbientCurrentTenant<Guid>();

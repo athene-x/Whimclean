@@ -51,6 +51,7 @@ public sealed class Order : IMultiTenant<Guid>
 - การ dispose จะคืนค่า tenant ก่อนหน้า
 - ผู้เรียกเป็นผู้รับรอง tenant เอง เพราะจุดนี้ไม่มีการตรวจสอบสิทธิ์เข้าถึง
 - การ dispose scope ซ้ำจะไม่มีผลอะไรเพิ่ม
+- `Begin` ปฏิเสธค่า default ของ `TTenantId` (เช่น `Guid.Empty`) เพราะไม่ได้ระบุ tenant ใด
 
 scope ไหลไปตาม async flow ให้เรียก `Begin` และ dispose ใน method เดียวกัน scope ที่เปิดใน async method แล้ว return token ออกไปจะไม่ตามไปถึงผู้เรียก
 

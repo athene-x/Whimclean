@@ -69,14 +69,29 @@ public sealed class AmbientCurrentTenant<TTenantId> : ICurrentTenant<TTenantId>
     /// validation happens here. Disposing the token more than once has no
     /// further effect.
     /// </summary>
-    /// <param name="tenantId">The tenant to establish; must not be null.</param>
+    /// <param name="tenantId">
+    /// The tenant to establish; must not be null or the default value of
+    /// <typeparamref name="TTenantId" /> (for example
+    /// <see cref="Guid.Empty" />), which names no tenant.
+    /// </param>
     /// <returns>A token that ends the scope when disposed.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="tenantId" /> is <see langword="null" />.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="tenantId" /> is the default value of
+    /// <typeparamref name="TTenantId" />.
+    /// </exception>
     public static IDisposable Begin(TTenantId tenantId)
     {
         ArgumentNullException.ThrowIfNull(tenantId);
+
+        if (EqualityComparer<TTenantId>.Default.Equals(tenantId, default!))
+        {
+            throw new ArgumentException(
+                "The tenant ID cannot be the default value.",
+                nameof(tenantId));
+        }
 
         var previous = Current.Value;
         Current.Value = new TenantHolder(tenantId);
