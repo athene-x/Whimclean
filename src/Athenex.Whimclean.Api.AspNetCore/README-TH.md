@@ -47,6 +47,7 @@ builder.Services.AddApiValidatorsFromAssemblyContaining<Program>();
 
 var app = builder.Build();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();   // when authentication is configured
 app.UseAuthorization();    // when authorization is configured
 app.UseMinimalApi();
@@ -62,6 +63,7 @@ app.Run();
 - endpoint ทุกตัวที่ map บน `api` อยู่ภายใต้ `/api/v1`
 - ระบบตรวจอาร์กิวเมนต์ของ handler ที่ชนิดมี validator ลงทะเบียนไว้ ก่อน handler ทำงาน
 - ความล้มเหลวทุกแบบ ตั้งแต่ exception ที่ throw ออกมาไปจนถึง 404 ที่ไม่มี body ตอบด้วย error body ร่วมตามที่อธิบายใน [error response](#error-response)
+- `UseApiErrorHandling()` มาเป็นตัวแรก (ต่อจาก `UseForwardedHeaders()` ถ้าแอปใช้) การจัดการ error ครอบเฉพาะ middleware ที่เพิ่มหลังมัน ถ้าวางไว้หลัง authentication ระบบจะตอบ 401 หรือ 403 จาก authorization middleware โดยไม่มี body และ exception จาก middleware ก่อนหน้าจะไม่ได้ error body `UseMinimalApi` เรียกซ้ำอีกครั้งได้โดยไม่มีผลอะไร
 - เอกสาร OpenAPI ให้บริการที่ `/openapi/v1.json`
 
 ## อ้างอิงการลงทะเบียน
@@ -72,8 +74,8 @@ app.Run();
 | `AddApiValidatorsFromAssembly(assembly, lifetime)` | `IServiceCollection` | ลงทะเบียน `IValidator<T>` ที่เป็น concrete ทุกตัวใน assembly ภายใต้ interface ของมัน ค่าเริ่มต้นเป็น scoped และใช้ `TryAdd` ดังนั้นการลงทะเบียนที่ระบุเองจะชนะ ระบบข้าม validator ที่เป็น abstract และ open generic |
 | `AddApiValidatorsFromAssemblyContaining<T>(lifetime)` | `IServiceCollection` | เหมือนข้างต้น สำหรับ assembly ที่มี `T` |
 | `AddApiErrorHandling()` | `IServiceCollection` | เฉพาะการจัดการ error: สายของ `IApiExceptionMapper`, `ApiExceptionHandler` และการรองรับ ProblemDetails |
-| `UseMinimalApi(openApiRoutePattern)` | `WebApplication` | `UseApiErrorHandling` บวก endpoint ของ OpenAPI ส่ง `null` เพื่อไม่ map เอกสาร |
-| `UseApiErrorHandling()` | `IApplicationBuilder` | การจัดการ exception และ body สำหรับ response 400, 401, 403 และ 404 ที่จบโดยไม่มี body |
+| `UseMinimalApi(openApiRoutePattern)` | `WebApplication` | `UseApiErrorHandling` (ถ้ายังไม่ได้เรียก) บวก endpoint ของ OpenAPI ส่ง `null` เพื่อไม่ map เอกสาร |
+| `UseApiErrorHandling()` | `IApplicationBuilder` | การจัดการ exception และ body สำหรับ response 400, 401, 403 และ 404 ที่จบโดยไม่มี body ให้เรียกก่อน authentication และเฉพาะการเรียกครั้งแรกเท่านั้นที่เพิ่ม middleware |
 | `MapApiGroup(routePrefix)` | `IEndpointRouteBuilder` | สร้าง route group (ค่าเริ่มต้น `api/v1`) พร้อมการตรวจสอบ request |
 | `WithRequestValidation()` | endpoint หรือ group | ใส่การตรวจสอบ request ให้ endpoint ที่ map นอก group |
 
@@ -459,6 +461,7 @@ public sealed class LocalUserLookup(ApplicationDbContext dbContext) : ILocalUser
 builder.Services.AddLocalUserResolution<Guid>(options => options.ClaimType = "sub");
 builder.Services.AddScoped<ILocalUserLookup<Guid>, LocalUserLookup>();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseLocalUserResolution<Guid>();
 ```
@@ -479,6 +482,7 @@ builder.Services.AddRequestRateLimiting(builder.Configuration);
 builder.Services.AddTrustedProxies(builder.Configuration);
 
 app.UseForwardedHeaders();   // ตัวแรก ก่อนทุกอย่างที่อ่าน address ของ client
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.MapHealthEndpoints();

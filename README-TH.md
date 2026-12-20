@@ -204,6 +204,7 @@ if (DatabaseMigration.IsRequested(args))
     return;
 }
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
@@ -611,6 +612,7 @@ using Athenex.Whimclean.Api.AspNetCore.Context;
 builder.Services.AddLocalUserResolution<Guid>(options => options.ClaimType = "sub");
 builder.Services.AddScoped<ILocalUserLookup<Guid>, LocalUserLookup>();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseLocalUserResolution<Guid>();
 app.UseAuthorization();
@@ -744,6 +746,7 @@ builder.Services.AddScoped<
 resolve tenant ที่ถูกร้องขอหลังการยืนยันตัวตนและก่อนการอนุญาต แล้วป้องกัน endpoint ของ tenant ด้วย policy ที่ให้มา:
 
 ```csharp
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseTenantResolution<Guid>();
 app.UseAuthorization();
@@ -766,6 +769,7 @@ resolver แบบ header ถือค่าของมันเป็นเพ
 builder.Services.AddSlugTenantResolution();
 builder.Services.AddScoped<ITenantSlugLookup<Guid>, TenantSlugLookup>();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseTenantResolution<Guid>();
 app.UseSlugTenantResolution<Guid>();
@@ -828,7 +832,7 @@ app.UseFastEndpointsApi(
 
 error ของแอปพลิเคชันกลายเป็น HTTP response ด้วย `result.ToHttpResult(...)` หรือ `error.ToHttpResult()`: `Validation` 400, `Unauthorized` 401, `Forbidden` 403, `NotFound` 404, `Conflict` 409, `Failure` 500
 
-exception ที่ขอบเขต infrastructure, ความล้มเหลวของ validation และ response ที่ว่างเปล่าจากการอนุญาตหรือ routing ใช้ body `ApiErrorResponse` เดียวกัน:
+exception ที่ขอบเขต infrastructure, ความล้มเหลวของ validation และ response ที่ว่างเปล่าจากการอนุญาตหรือ routing ใช้ body `ApiErrorResponse` เดียวกัน การจัดการ error ครอบเฉพาะ middleware ที่เพิ่มหลังมัน จึงต้องเรียก `app.UseApiErrorHandling()` ก่อน authentication ส่วน `UseMinimalApi` และ `UseFastEndpointsApi` จะเรียกซ้ำอีกครั้งได้โดยไม่มีผลอะไร:
 
 ```json
 {
@@ -862,6 +866,7 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApplicationDbContext>(tags: [HealthCheckTags.Ready]);
 builder.Services.AddRequestRateLimiting(builder.Configuration);
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.MapHealthEndpoints();

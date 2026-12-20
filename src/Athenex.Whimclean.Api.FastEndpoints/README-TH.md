@@ -43,6 +43,7 @@ dotnet add package Athenex.Whimclean.Api.FastEndpoints
 ## เริ่มต้นใช้งาน
 
 ```csharp
+using Athenex.Whimclean.Api.AspNetCore;
 using Athenex.Whimclean.Api.FastEndpoints;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -51,6 +52,7 @@ builder.Services.AddFastEndpointsApi();
 
 var app = builder.Build();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();   // when authentication is configured
 app.UseAuthorization();    // when authorization is configured
 app.UseFastEndpointsApi();
@@ -63,6 +65,7 @@ app.Run();
 - endpoint ทุกตัวอยู่ภายใต้ `/api/v1`
 - ระบบค้นพบ validator และรันก่อน endpoint เมื่อไม่ผ่านจะตอบ 400 `Validation.Failed`
 - ความล้มเหลวทุกแบบ ตั้งแต่ exception ที่ throw ออกมา ไปจนถึง 404 ที่ไม่มี body ตอบด้วย error body ร่วมตามที่อธิบายใน [error response](#error-response)
+- `UseApiErrorHandling()` มาเป็นตัวแรก (ต่อจาก `UseForwardedHeaders()` ถ้าแอปใช้) การจัดการ error ครอบเฉพาะ middleware ที่เพิ่มหลังมัน ถ้าวางไว้หลัง authentication ระบบจะตอบ 401 หรือ 403 จาก authorization middleware โดยไม่มี body และ exception จาก middleware ก่อนหน้าจะไม่ได้ error body `UseFastEndpointsApi` เรียกซ้ำอีกครั้งได้โดยไม่มีผลอะไร
 - ค่า `filters` ที่ซ้ำกันใน query ของ `ListQueryRequest` จะ bind ทั้งค่า
 
 ## อ้างอิงการลงทะเบียน
@@ -71,7 +74,7 @@ app.Run();
 | --- | --- | --- |
 | `AddFastEndpointsApi(configureOpenApi)` | `IServiceCollection` | ลงทะเบียน FastEndpoints โดยเปิด `IncludeAbstractValidators`, การจัดการ error ร่วมจาก `AddApiErrorHandling` และเอกสาร OpenAPI ของ FastEndpoints delegate (ถ้ามี) ใช้ปรับแต่ง `DocumentOptions` |
 | `AddFastEndpointsApi(configureOpenApi, configureDiscovery)` | `IServiceCollection` | เหมือนข้างต้น พร้อม hook ที่ปรับ `EndpointDiscoveryOptions` หลังจาก adapter ตั้งค่าของตนแล้ว |
-| `UseFastEndpointsApi(routePrefix, configure)` | `IApplicationBuilder` | `UseApiErrorHandling` บวก `UseFastEndpoints` พร้อม route prefix (ค่าเริ่มต้น `api/v1`), response builder ของ validation และ filter binding delegate (ถ้ามี) ใช้ปรับ `Config` ของ FastEndpoints ต่อจากนั้น |
+| `UseFastEndpointsApi(routePrefix, configure)` | `IApplicationBuilder` | `UseApiErrorHandling` (ถ้ายังไม่ได้เรียก) บวก `UseFastEndpoints` พร้อม route prefix (ค่าเริ่มต้น `api/v1`), response builder ของ validation และ filter binding delegate (ถ้ามี) ใช้ปรับ `Config` ของ FastEndpoints ต่อจากนั้น |
 
 การปรับแต่ง pipeline:
 

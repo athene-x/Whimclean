@@ -14,7 +14,9 @@ public static class ApplicationBuilderExtensions
 {
     /// <summary>
     /// Configures the request pipeline for a FastEndpoints-based API: the
-    /// shared error handling from <c>UseApiErrorHandling</c>, plus
+    /// shared error handling from <c>UseApiErrorHandling</c> (unless an
+    /// earlier call added it already; call it first in the pipeline, before
+    /// authentication, so 401 and 403 responses get the error body), plus
     /// FastEndpoints with the given route prefix and with validation
     /// failures rendered through the shared
     /// <see cref="ValidationHttpMapper"/> (code <c>"Validation.Failed"</c>,

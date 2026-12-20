@@ -91,6 +91,7 @@ generic argument ตัวแรกคือชนิด ID ของ current us
 authentication ต้องระบุผู้ใช้ให้ได้ก่อนที่การอนุญาตตาม membership ของ tenant จะทำงาน:
 
 ```csharp
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseTenantResolution<Guid>();
 app.UseAuthorization();
@@ -161,6 +162,7 @@ builder.Services.AddHeaderTenantResolution<Guid>();          // optional: X-Tena
 builder.Services.AddSlugTenantResolution();                  // X-Tenant-Slug
 builder.Services.AddScoped<ITenantSlugLookup<Guid>, TenantSlugLookup>();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseTenantResolution<Guid>();
 app.UseSlugTenantResolution<Guid>();

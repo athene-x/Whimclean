@@ -47,6 +47,7 @@ builder.Services.AddApiValidatorsFromAssemblyContaining<Program>();
 
 var app = builder.Build();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();   // when authentication is configured
 app.UseAuthorization();    // when authorization is configured
 app.UseMinimalApi();
@@ -62,6 +63,7 @@ With this setup:
 - every endpoint mapped on `api` lives under `/api/v1`;
 - a handler argument whose type has a registered validator is validated before the handler runs;
 - every failure, from a thrown exception to an empty 404, answers with the shared error body described in [Error responses](#error-responses);
+- `UseApiErrorHandling()` comes first (after `UseForwardedHeaders()` when the application uses it). Error handling only covers the middleware added after it: placed after authentication, a 401 or 403 from the authorization middleware has no body and an exception from earlier middleware skips the error body. `UseMinimalApi` calls it again, which changes nothing;
 - the OpenAPI document is served at `/openapi/v1.json`.
 
 ## Registration reference
@@ -72,8 +74,8 @@ With this setup:
 | `AddApiValidatorsFromAssembly(assembly, lifetime)` | `IServiceCollection` | Registers every concrete `IValidator<T>` in the assembly under its interface. Scoped by default, through `TryAdd`, so an explicit registration wins. Abstract and open generic validators are skipped. |
 | `AddApiValidatorsFromAssemblyContaining<T>(lifetime)` | `IServiceCollection` | Same, for the assembly that contains `T`. |
 | `AddApiErrorHandling()` | `IServiceCollection` | The error handling alone: the `IApiExceptionMapper` chain, the `ApiExceptionHandler` and ProblemDetails support. |
-| `UseMinimalApi(openApiRoutePattern)` | `WebApplication` | `UseApiErrorHandling` plus the OpenAPI endpoint. Pass `null` to leave the document unmapped. |
-| `UseApiErrorHandling()` | `IApplicationBuilder` | Exception handling and bodies for 400, 401, 403 and 404 responses that end without one. |
+| `UseMinimalApi(openApiRoutePattern)` | `WebApplication` | `UseApiErrorHandling` (when not called yet) plus the OpenAPI endpoint. Pass `null` to leave the document unmapped. |
+| `UseApiErrorHandling()` | `IApplicationBuilder` | Exception handling and bodies for 400, 401, 403 and 404 responses that end without one. Call it before authentication. Only the first call adds the middleware. |
 | `MapApiGroup(routePrefix)` | `IEndpointRouteBuilder` | Creates the route group (default `api/v1`) with request validation applied. |
 | `WithRequestValidation()` | endpoint or group | Applies request validation to endpoints mapped outside the group. |
 
@@ -459,6 +461,7 @@ public sealed class LocalUserLookup(ApplicationDbContext dbContext) : ILocalUser
 builder.Services.AddLocalUserResolution<Guid>(options => options.ClaimType = "sub");
 builder.Services.AddScoped<ILocalUserLookup<Guid>, LocalUserLookup>();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseLocalUserResolution<Guid>();
 ```
@@ -479,6 +482,7 @@ builder.Services.AddRequestRateLimiting(builder.Configuration);
 builder.Services.AddTrustedProxies(builder.Configuration);
 
 app.UseForwardedHeaders();   // first, before anything reads the client address
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.MapHealthEndpoints();

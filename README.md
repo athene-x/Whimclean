@@ -203,6 +203,7 @@ if (DatabaseMigration.IsRequested(args))
     return;
 }
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
@@ -612,6 +613,7 @@ using Athenex.Whimclean.Api.AspNetCore.Context;
 builder.Services.AddLocalUserResolution<Guid>(options => options.ClaimType = "sub");
 builder.Services.AddScoped<ILocalUserLookup<Guid>, LocalUserLookup>();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseLocalUserResolution<Guid>();
 app.UseAuthorization();
@@ -745,6 +747,7 @@ builder.Services.AddScoped<
 Resolve the requested tenant after authentication and before authorization, then protect tenant endpoints with the supplied policy:
 
 ```csharp
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseTenantResolution<Guid>();
 app.UseAuthorization();
@@ -767,6 +770,7 @@ Deployments that serve each tenant from a path or hostname forward the slug in a
 builder.Services.AddSlugTenantResolution();
 builder.Services.AddScoped<ITenantSlugLookup<Guid>, TenantSlugLookup>();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseTenantResolution<Guid>();
 app.UseSlugTenantResolution<Guid>();
@@ -829,7 +833,7 @@ app.UseFastEndpointsApi(
 
 Application errors become HTTP responses with `result.ToHttpResult(...)` or `error.ToHttpResult()`: `Validation` 400, `Unauthorized` 401, `Forbidden` 403, `NotFound` 404, `Conflict` 409, `Failure` 500.
 
-Infrastructure boundary exceptions, validation failures and empty authorization or routing responses use the same `ApiErrorResponse` body:
+Infrastructure boundary exceptions, validation failures and empty authorization or routing responses use the same `ApiErrorResponse` body. The error handling covers only the middleware added after it, so call `app.UseApiErrorHandling()` before authentication; `UseMinimalApi` and `UseFastEndpointsApi` call it again, which changes nothing:
 
 ```json
 {
@@ -863,6 +867,7 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApplicationDbContext>(tags: [HealthCheckTags.Ready]);
 builder.Services.AddRequestRateLimiting(builder.Configuration);
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.MapHealthEndpoints();

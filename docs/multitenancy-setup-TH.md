@@ -83,6 +83,7 @@ builder.Services.AddScoped<
 ```
 
 ```csharp
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseTenantResolution<Guid>(); // records the *requested* tenant — no authorization yet
 app.UseAuthorization();          // TenantMember policy validates and establishes the *current* tenant

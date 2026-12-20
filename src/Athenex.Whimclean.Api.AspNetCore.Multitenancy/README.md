@@ -91,6 +91,7 @@ The policy name can be changed through the `policyName` parameter. `Multitenancy
 Authentication must establish the user before tenant membership authorization runs:
 
 ```csharp
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseTenantResolution<Guid>();
 app.UseAuthorization();
@@ -161,6 +162,7 @@ builder.Services.AddHeaderTenantResolution<Guid>();          // optional: X-Tena
 builder.Services.AddSlugTenantResolution();                  // X-Tenant-Slug
 builder.Services.AddScoped<ITenantSlugLookup<Guid>, TenantSlugLookup>();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();
 app.UseTenantResolution<Guid>();
 app.UseSlugTenantResolution<Guid>();

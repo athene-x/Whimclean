@@ -43,6 +43,7 @@ The package references `Athenex.Whimclean.Api.AspNetCore`, `FastEndpoints` and `
 ## Quick start
 
 ```csharp
+using Athenex.Whimclean.Api.AspNetCore;
 using Athenex.Whimclean.Api.FastEndpoints;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -51,6 +52,7 @@ builder.Services.AddFastEndpointsApi();
 
 var app = builder.Build();
 
+app.UseApiErrorHandling();
 app.UseAuthentication();   // when authentication is configured
 app.UseAuthorization();    // when authorization is configured
 app.UseFastEndpointsApi();
@@ -63,6 +65,7 @@ With this setup:
 - Every endpoint lives under `/api/v1`.
 - Validators are discovered and run before the endpoint. A failure answers 400 `Validation.Failed`.
 - Every failure, from a thrown exception to an empty 404, answers with the shared error body described in [Error responses](#error-responses).
+- `UseApiErrorHandling()` comes first (after `UseForwardedHeaders()` when the application uses it). Error handling only covers the middleware added after it: placed after authentication, a 401 or 403 from the authorization middleware has no body and an exception from earlier middleware skips the error body. `UseFastEndpointsApi` calls it again, which changes nothing.
 - Repeated `filters` query values of a `ListQueryRequest` are bound whole.
 
 ## Registration reference
@@ -71,7 +74,7 @@ With this setup:
 | --- | --- | --- |
 | `AddFastEndpointsApi(configureOpenApi)` | `IServiceCollection` | Registers FastEndpoints with `IncludeAbstractValidators` enabled, the shared error handling from `AddApiErrorHandling`, and the FastEndpoints OpenAPI document. The optional delegate customizes `DocumentOptions`. |
 | `AddFastEndpointsApi(configureOpenApi, configureDiscovery)` | `IServiceCollection` | Same, with a hook that adjusts `EndpointDiscoveryOptions` after the adapter's settings are applied. |
-| `UseFastEndpointsApi(routePrefix, configure)` | `IApplicationBuilder` | `UseApiErrorHandling` plus `UseFastEndpoints` with the route prefix (default `api/v1`), the validation response builder and the filter binding. The optional delegate adjusts the FastEndpoints `Config` afterwards. |
+| `UseFastEndpointsApi(routePrefix, configure)` | `IApplicationBuilder` | `UseApiErrorHandling` (when not called yet) plus `UseFastEndpoints` with the route prefix (default `api/v1`), the validation response builder and the filter binding. The optional delegate adjusts the FastEndpoints `Config` afterwards. |
 
 Customizing the pipeline:
 

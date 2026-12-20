@@ -17,10 +17,12 @@ public static class ApplicationBuilderExtensions
     /// </summary>
     public const string DefaultOpenApiRoutePattern = "/openapi/{documentName}.json";
 
+    private const string ErrorHandlingAddedKey = "Athenex.Whimclean.Api.AspNetCore.ErrorHandlingAdded";
+
     /// <summary>
     /// Configures the request pipeline for a Minimal API: the shared error
-    /// handling from <see cref="UseApiErrorHandling"/> plus the OpenAPI
-    /// document endpoint. Requires the services added by
+    /// handling from <see cref="UseApiErrorHandling"/> (unless an earlier
+    /// call added it already) plus the OpenAPI document endpoint. Requires the services added by
     /// <see cref="DependencyInjection.AddMinimalApi"/>. Map endpoints
     /// afterwards through
     /// <see cref="EndpointRouteBuilderExtensions.MapApiGroup"/>.
@@ -63,11 +65,32 @@ public static class ApplicationBuilderExtensions
     /// JSON body. Requires the services added by
     /// <see cref="DependencyInjection.AddApiErrorHandling"/>.
     /// </summary>
+    /// <remarks>
+    /// Both parts only cover the middleware added after them. Call this
+    /// first in the pipeline, before forwarded headers, authentication,
+    /// tenant resolution and authorization: otherwise a 401 or 403 written
+    /// by the authorization middleware has no body, and an exception thrown
+    /// by earlier middleware skips the shared error shape. Only the first
+    /// call adds the middleware, so the later calls made by
+    /// <see cref="UseMinimalApi"/> and the FastEndpoints adapter change
+    /// nothing.
+    /// </remarks>
     /// <param name="app">The application pipeline to configure.</param>
     /// <returns>The same builder, for chaining.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="app"/> is <see langword="null"/>.
+    /// </exception>
     public static IApplicationBuilder UseApiErrorHandling(
         this IApplicationBuilder app)
     {
+        ArgumentNullException.ThrowIfNull(app);
+
+        if (app.Properties.ContainsKey(ErrorHandlingAddedKey))
+        {
+            return app;
+        }
+
+        app.Properties[ErrorHandlingAddedKey] = true;
         app.UseExceptionHandler();
         app.UseStatusCodePages(async statusCodeContext =>
         {
