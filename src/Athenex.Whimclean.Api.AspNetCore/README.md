@@ -147,7 +147,7 @@ api.MapPost("orders", (CreateOrderRequest request) => Results.Created());
 }
 ```
 
-Each entry carries the FluentValidation error code, the message and the property name in camelCase. A failure that is not tied to a property has `field: null`.
+Each entry carries the FluentValidation error code, the message and the property name in camelCase. Each member of a nested path is converted and indexers stay as they are, so `Items[0].ProductName` becomes `items[0].productName`. A failure that is not tied to a property has `field: null`.
 
 ### Validating by hand
 

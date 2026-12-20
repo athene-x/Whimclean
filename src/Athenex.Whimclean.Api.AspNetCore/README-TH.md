@@ -147,7 +147,7 @@ api.MapPost("orders", (CreateOrderRequest request) => Results.Created());
 }
 ```
 
-แต่ละรายการมีรหัส error ของ FluentValidation, ข้อความ และชื่อ property แบบ camelCase ความล้มเหลวที่ไม่ผูกกับ property ใดจะมี `field: null`
+แต่ละรายการมีรหัส error ของ FluentValidation, ข้อความ และชื่อ property แบบ camelCase path ที่ซ้อนกันจะแปลงทุกส่วนและคง indexer ไว้ตามเดิม `Items[0].ProductName` จึงเป็น `items[0].productName` ความล้มเหลวที่ไม่ผูกกับ property ใดจะมี `field: null`
 
 ### การตรวจสอบด้วยตนเอง
 

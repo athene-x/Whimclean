@@ -31,6 +31,20 @@ public sealed class ValidationHttpMapperTests
             error => Assert.Null(error.Field));
     }
 
+    [Theory]
+    [InlineData("Address.Street", "address.street")]
+    [InlineData("Items[0].ProductName", "items[0].productName")]
+    [InlineData("Orders[1].Lines[2].UnitPrice", "orders[1].lines[2].unitPrice")]
+    [InlineData("Values[Key.Part].Amount", "values[Key.Part].amount")]
+    [InlineData("[0].Name", "[0].name")]
+    public void ToApiErrorResponse_CamelCasesEachMemberOfANestedPath(string propertyName, string expectedField)
+    {
+        var response = new[] { new ValidationFailure(propertyName, "Invalid.") }.ToApiErrorResponse();
+
+        Assert.NotNull(response.Errors);
+        Assert.Equal(expectedField, Assert.Single(response.Errors).Field);
+    }
+
     [Fact]
     public void ToHttpResult_RejectsValidResult()
     {

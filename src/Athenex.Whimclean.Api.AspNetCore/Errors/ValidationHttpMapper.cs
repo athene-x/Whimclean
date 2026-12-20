@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Http;
@@ -20,9 +21,11 @@ public static class ValidationHttpMapper
     /// <summary>
     /// Builds the <c>"Validation.Failed"</c> response: one
     /// <see cref="ApiErrorDetail"/> per failure, carrying the failure's
-    /// error code, message, and the offending property name in camelCase
-    /// (or <see langword="null"/> when the failure is not tied to a
-    /// property).
+    /// error code, message, and the offending property name in camelCase,
+    /// each member of a nested path converted on its own
+    /// (<c>Items[0].ProductName</c> becomes <c>items[0].productName</c>),
+    /// or <see langword="null"/> when the failure is not tied to a
+    /// property.
     /// </summary>
     /// <param name="failures">The validation failures to render.</param>
     /// <returns>The error body describing the failures.</returns>
@@ -43,8 +46,51 @@ public static class ValidationHttpMapper
                     failure.ErrorMessage,
                     string.IsNullOrEmpty(failure.PropertyName)
                         ? null
-                        : JsonNamingPolicy.CamelCase.ConvertName(failure.PropertyName)))
+                        : ToFieldName(failure.PropertyName)))
                 .ToArray());
+    }
+
+    // Camel-cases each member of a property path and leaves indexers, keys
+    // included, as they are: "Items[0].ProductName" becomes
+    // "items[0].productName".
+    private static string ToFieldName(string propertyName)
+    {
+        var builder = new StringBuilder(propertyName.Length);
+        var depth = 0;
+        var memberStart = 0;
+
+        for (var index = 0; index <= propertyName.Length; index++)
+        {
+            var character = index < propertyName.Length ? propertyName[index] : '.';
+
+            if (depth == 0 && character is '.' or '[')
+            {
+                builder.Append(JsonNamingPolicy.CamelCase.ConvertName(
+                    propertyName[memberStart..index]));
+                memberStart = index + 1;
+
+                if (index < propertyName.Length)
+                {
+                    builder.Append(character);
+                }
+            }
+            else if (depth > 0)
+            {
+                builder.Append(character);
+                memberStart = index + 1;
+            }
+
+            if (character == '[')
+            {
+                depth++;
+            }
+            else if (character == ']' && depth > 0)
+            {
+                depth--;
+            }
+        }
+
+        return builder.ToString();
     }
 
     /// <summary>

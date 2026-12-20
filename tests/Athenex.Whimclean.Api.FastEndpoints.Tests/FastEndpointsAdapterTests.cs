@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Athenex.Whimclean.Api.AspNetCore.Errors;
 using Athenex.Whimclean.Api.AspNetCore.Queries;
 using FastEndpoints;
+using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -73,6 +74,80 @@ public sealed class FastEndpointsAdapterTests
             var detail = Assert.Single(error.Errors);
             Assert.Equal("sort", detail.Field);
             Assert.Equal("Sort field 'email' is not supported.", detail.Description);
+        }
+        finally
+        {
+            await app.StopAsync();
+            await app.DisposeAsync();
+        }
+    }
+}
+
+public sealed record OrderAddress(string Street);
+
+public sealed record OrderLine(string ProductName);
+
+public sealed class CreateOrderRequest
+{
+    public OrderAddress Address { get; set; } = new(string.Empty);
+
+    public List<OrderLine> Lines { get; set; } = [];
+}
+
+public sealed class CreateOrderRequestValidator : AbstractValidator<CreateOrderRequest>
+{
+    public CreateOrderRequestValidator()
+    {
+        RuleFor(request => request.Address.Street).NotEmpty();
+        RuleForEach(request => request.Lines)
+            .ChildRules(line => line.RuleFor(item => item.ProductName).NotEmpty());
+    }
+}
+
+public sealed class CreateOrderEndpoint : Endpoint<CreateOrderRequest>
+{
+    public override void Configure()
+    {
+        Post("orders");
+        AllowAnonymous();
+    }
+
+    public override Task HandleAsync(CreateOrderRequest request, CancellationToken ct) =>
+        Send.NoContentAsync(ct);
+}
+
+public sealed class NestedValidationTests
+{
+    [Fact]
+    public async Task UseFastEndpointsApi_CamelCasesEachMemberOfNestedFieldNames()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddFastEndpointsApi();
+        var app = builder.Build();
+        app.UseFastEndpointsApi();
+        await app.StartAsync();
+
+        try
+        {
+            using var client = new HttpClient
+            {
+                BaseAddress = new Uri(app.Services
+                    .GetRequiredService<IServer>()
+                    .Features.Get<IServerAddressesFeature>()!
+                    .Addresses.First())
+            };
+
+            var response = await client.PostAsJsonAsync(
+                "api/v1/orders",
+                new { address = new { street = "" }, lines = new[] { new { productName = "" } } });
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var error = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
+            Assert.NotNull(error?.Errors);
+            Assert.Equal(
+                ["address.street", "lines[0].productName"],
+                error.Errors.Select(detail => detail.Field).Order(StringComparer.Ordinal));
         }
         finally
         {
