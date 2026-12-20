@@ -178,7 +178,9 @@ To import rows that are already deleted, add them with `Add` and set `dbContext.
 **Domain events**
 
 - Aggregate domain events are snapshotted before the save, cleared from the aggregates once the save succeeds, and then dispatched with `CancellationToken.None`.
-- A failing handler throws `DomainEventDispatchException` with the undelivered events in `UndeliveredEvents`. Do not retry the save.
+- A failing handler throws `DomainEventDispatchException` with the undelivered events in `UndeliveredEvents`. Do not retry the save. The first undelivered event may already have reached the handlers registered before the failing one.
+- Events are dispatched right after the save, not after a transaction you opened around it (`Database.BeginTransactionAsync`). Inside such a transaction the handlers run before the data is committed, and a rollback does not undo what they did.
+- `SaveChangesAsync(acceptAllChangesOnSuccess: false)` still clears and dispatches the events, so saving the same changes again dispatches nothing.
 - Direct post-save event dispatch is in-process only. For an outbox or atomic message-delivery guarantee, implement that application-specific pattern in the consuming context.
 
 ## Administrative queries

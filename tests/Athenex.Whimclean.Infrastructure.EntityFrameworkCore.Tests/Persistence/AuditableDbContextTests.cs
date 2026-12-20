@@ -401,6 +401,75 @@ public sealed class AuditableDbContextTests
         Assert.Equal(1, await verificationContext.Aggregates.CountAsync());
     }
 
+    [Fact]
+    public async Task SaveChangesAsync_WithoutChanges_DoesNotRequireCurrentUser()
+    {
+        await using var context = CreateContext(
+            actorId: null,
+            Now,
+            new RecordingDomainEventDispatcher());
+
+        Assert.Equal(0, await context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_WhenApplicationValidationThrows_SavesAndDispatchesNothing()
+    {
+        var databaseRoot = new InMemoryDatabaseRoot();
+        var databaseName = Guid.NewGuid().ToString();
+        var dispatcher = new RecordingDomainEventDispatcher();
+
+        await using (var context = CreateContext(
+                         Guid.NewGuid(),
+                         Now,
+                         dispatcher,
+                         databaseRoot,
+                         databaseName))
+        {
+            context.ApplicationWriteValidator = () =>
+                throw new InvalidOperationException("Rejected.");
+            var aggregate = new TestAggregate(Guid.NewGuid());
+            context.Aggregates.Add(aggregate);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => context.SaveChangesAsync());
+
+            Assert.Single(aggregate.DomainEvents);
+        }
+
+        await using var verificationContext = CreateContext(
+            Guid.NewGuid(),
+            Now,
+            new RecordingDomainEventDispatcher(),
+            databaseRoot,
+            databaseName);
+
+        Assert.Equal(0, await verificationContext.Aggregates.CountAsync());
+        Assert.Empty(dispatcher.Events);
+    }
+
+    [Fact]
+    public async Task IsSoftDeleted_ReflectsTheFlagAndIsFalseWithoutSoftDelete()
+    {
+        await using var context = CreateContext(
+            Guid.NewGuid(),
+            Now,
+            new RecordingDomainEventDispatcher());
+        var softDeletable = new SoftDeletableEntity(Guid.NewGuid());
+        var plain = new PlainEntity(Guid.NewGuid());
+        context.SoftDeletable.Add(softDeletable);
+        context.PlainEntities.Add(plain);
+        await context.SaveChangesAsync();
+
+        Assert.False(context.IsSoftDeleted(softDeletable));
+
+        context.SoftDeletable.Remove(softDeletable);
+        await context.SaveChangesAsync();
+
+        Assert.True(context.IsSoftDeleted(softDeletable));
+        Assert.False(context.IsSoftDeleted(plain));
+    }
+
     private static TestDbContext CreateContext(
         Guid? actorId,
         DateTimeOffset now,
@@ -439,6 +508,11 @@ public sealed class AuditableDbContextTests
         public DbSet<SoftDeletableEntity> SoftDeletable => Set<SoftDeletableEntity>();
         public DbSet<SelfDescribedEntity> SelfDescribed => Set<SelfDescribedEntity>();
         public DbSet<ConcurrentEntity> ConcurrentEntities => Set<ConcurrentEntity>();
+
+        public Action? ApplicationWriteValidator { get; set; }
+
+        protected override void ValidateApplicationWrites() =>
+            ApplicationWriteValidator?.Invoke();
 
         protected override void ConfigureModel(ModelBuilder modelBuilder)
         {

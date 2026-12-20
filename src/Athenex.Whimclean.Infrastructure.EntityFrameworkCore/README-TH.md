@@ -176,7 +176,9 @@ soft delete บน type ที่เรียก `HasAuditStamps()` ด้วย
 **Domain event**
 
 - ระบบ snapshot domain event ของ aggregate ก่อนบันทึก ล้างออกจาก aggregate เมื่อบันทึกสำเร็จ แล้วจึง dispatch ด้วย `CancellationToken.None`
-- ถ้า handler ล้มเหลว ระบบ throw `DomainEventDispatchException` พร้อม event ที่ยังไม่ได้ส่งใน `UndeliveredEvents` ห้ามบันทึกซ้ำ
+- ถ้า handler ล้มเหลว ระบบ throw `DomainEventDispatchException` พร้อม event ที่ยังไม่ได้ส่งใน `UndeliveredEvents` ห้ามบันทึกซ้ำ event ตัวแรกใน `UndeliveredEvents` อาจไปถึง handler ที่ลงทะเบียนก่อนตัวที่ล้มเหลวแล้ว
+- event ถูก dispatch ทันทีหลังบันทึก ไม่ได้รอ transaction ที่เปิดครอบไว้เอง (`Database.BeginTransactionAsync`) ใน transaction แบบนั้น handler จะทำงานก่อนข้อมูลถูก commit และการ rollback ไม่ได้ย้อนสิ่งที่ handler ทำไปแล้ว
+- `SaveChangesAsync(acceptAllChangesOnSuccess: false)` ยังล้างและ dispatch event อยู่ ถ้าบันทึกการเปลี่ยนแปลงชุดเดิมซ้ำจะไม่มี event ให้ส่ง
 - การ dispatch event หลังบันทึกโดยตรงทำงานเฉพาะใน process เท่านั้น ถ้าต้องการ outbox หรือการรับประกันการส่งข้อความแบบ atomic ให้ implement pattern เฉพาะของแอปพลิเคชันนั้นใน context ฝั่งผู้ใช้
 
 ## query สำหรับงานดูแลระบบ

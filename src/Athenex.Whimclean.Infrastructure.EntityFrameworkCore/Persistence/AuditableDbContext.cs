@@ -22,7 +22,7 @@ namespace Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Persistence;
 /// into a soft delete hidden by the named query filter
 /// <see cref="QueryFilterNames.SoftDelete" />, wraps concurrency failures
 /// in <see cref="PersistenceConcurrencyException" />, and dispatches
-/// queued domain events once the commit has succeeded. The audit and
+/// queued domain events once the save has succeeded. The audit and
 /// soft-delete properties are shadow properties (see
 /// <see cref="AuditStampNames" /> and <see cref="SoftDeleteNames" />), so
 /// the domain model carries no persistence concerns.
@@ -162,6 +162,20 @@ public abstract class AuditableDbContext<TUserId, TActor>(
     /// dispatches them with <see cref="CancellationToken.None" /> —
     /// post-commit work must not be cancelled.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Events are dispatched right after this save, not after a database
+    /// transaction the caller opened around it. Inside such a transaction
+    /// the handlers run before the data is committed, and a later rollback
+    /// does not undo what they did.
+    /// </para>
+    /// <para>
+    /// The events are cleared and dispatched even when
+    /// <paramref name="acceptAllChangesOnSuccess" /> is
+    /// <see langword="false" />, so saving the same changes again
+    /// dispatches nothing.
+    /// </para>
+    /// </remarks>
     /// <returns>The number of state entries written to the store.</returns>
     /// <exception cref="CurrentUserRequiredException">
     /// Changes are pending but no current user is available.
@@ -171,8 +185,9 @@ public abstract class AuditableDbContext<TUserId, TActor>(
     /// </exception>
     /// <exception cref="DomainEventDispatchException">
     /// The save succeeded but an event handler failed; do not retry the
-    /// save. The events that never reached their handlers are on
-    /// <see cref="DomainEventDispatchException.UndeliveredEvents" />.
+    /// save. The events whose delivery did not complete are on
+    /// <see cref="DomainEventDispatchException.UndeliveredEvents" />; the
+    /// first one may already have reached some of its handlers.
     /// </exception>
     public override async Task<int> SaveChangesAsync(
         bool acceptAllChangesOnSuccess,
