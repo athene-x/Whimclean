@@ -817,7 +817,7 @@ builder.Services.AddFastEndpointsApi();
 app.UseFastEndpointsApi();
 ```
 
-`UseFastEndpointsApi` ใส่ route prefix เริ่มต้น `/api/v1`, การจัดการ error ร่วม, การ bind filter ของ list query แบบทั้งค่า และ response ของ validation แบบ Whimclean prefix และการตั้งค่า FastEndpoints ปรับได้:
+`UseFastEndpointsApi` ใส่ route prefix เริ่มต้น `/api/v1`, การจัดการ error ร่วม, การ bind filter ของ list query แบบทั้งค่า และ response ของ validation ร่วม prefix และการตั้งค่า FastEndpoints ปรับได้:
 
 ```csharp
 app.UseFastEndpointsApi(
@@ -876,7 +876,7 @@ app.MapHealthEndpoints();
 | ตัวช่วย | พฤติกรรม |
 | --- | --- |
 | `MapHealthEndpoints` | map endpoint แบบไม่ต้องยืนยันตัวตน `/health/live` และ `/health/ready`; readiness รันเฉพาะ health check ที่ติด tag `HealthCheckTags.Ready`; ทั้งคู่ได้รับยกเว้นจาก rate limit `AddDbContextCheck` มาจาก `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` |
-| `AddRequestRateLimiting` | fixed window ทั่วทั้งระบบต่อผู้เรียกจาก section `RateLimiting` (`PermitLimit` ค่าเริ่มต้น 300; `WindowSeconds` ค่าเริ่มต้น 60) ตรวจสอบผ่าน `RequestRateLimitOptions.Validate()` ใช้คู่กับ `app.UseRateLimiter()` |
+| `AddRequestRateLimiting` | fixed window ทั่วทั้งระบบต่อผู้เรียกจาก section `RateLimiting` (`PermitLimit` ค่าเริ่มต้น 300; `WindowSeconds` ค่าเริ่มต้น 60) ตรวจสอบผ่าน `RequestRateLimitOptions.Validate()` เมื่อปฏิเสธจะตอบ 429 พร้อม `Retry-After` ใช้คู่กับ `app.UseRateLimiter()` |
 | `AddValidatedOptions` | bind คลาส options กับ section และตรวจสอบตอนเริ่มระบบ |
 | `AddTrustedProxies` | เชื่อ `X-Forwarded-For` และ `X-Forwarded-Proto` เฉพาะจาก proxy ใน section `TrustedProxies` (`Addresses`, `Networks`, `ForwardLimit`) เพื่อให้ rate limiter และ audit log เห็น client ที่อยู่หลัง reverse proxy ใช้คู่กับ `app.UseForwardedHeaders()` |
 | `ConfigurationPlaceholder.IsUnset` | ตรวจจับเครื่องหมาย `<set-via-user-secrets>` ที่ยังค้างอยู่ในการตั้งค่าที่ commit ไว้ มีใน `Athenex.Whimclean.Application.Configuration` ด้วย สำหรับโค้ดนอกชั้น API |

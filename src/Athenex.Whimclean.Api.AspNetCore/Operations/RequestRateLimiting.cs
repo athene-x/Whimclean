@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
@@ -49,7 +50,10 @@ public static class RequestRateLimiting
     /// <summary>
     /// Registers the limiter with the given options. Pair with
     /// <c>app.UseRateLimiter()</c> after authentication so the partition
-    /// sees the subject.
+    /// sees the subject. A rejected request answers 429 with a
+    /// <c>Retry-After</c> header in seconds, and with the
+    /// <c>"Request.RateLimited"</c> error body when
+    /// <c>UseApiErrorHandling</c> runs before the limiter.
     /// </summary>
     /// <returns>The same collection, for chaining.</returns>
     /// <exception cref="InvalidOperationException">
@@ -69,6 +73,18 @@ public static class RequestRateLimiting
         services.AddRateLimiter(limiter =>
         {
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            limiter.OnRejected = (context, _) =>
+            {
+                // Only a header: the empty 429 then gets the shared error
+                // body from the status-code pages.
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        ((long)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                }
+
+                return ValueTask.CompletedTask;
+            };
             limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(
                 httpContext => RateLimitPartition.GetFixedWindowLimiter(
                     PartitionKey(httpContext),

@@ -3,9 +3,9 @@
   <PropertyGroup>
     <Product>Athenex Whimclean FastEndpoints API</Product>
     <Title>Athenex Whimclean FastEndpoints API</Title>
-    <Description>FastEndpoints adapter for the primary Whimclean ASP.NET Core API package: endpoint registration, FastEndpoints OpenAPI, validation responses over the shared error contract, and whole-value binding of the shared list query filters.</Description>
+    <Description>FastEndpoints adapter for the primary Athenex.Whimclean.Api.AspNetCore package: endpoint registration, FastEndpoints OpenAPI, validation responses over the shared error contract, and whole-value binding of the shared list query filters.</Description>
     <PackageTags>fastendpoints;api;openapi;validation;exception-handling;result;error-handling</PackageTags>
-    <PackageReleaseNotes>2.2.0: adds a net11.0 build on FastEndpoints 9 alongside the net10.0 build on FastEndpoints 8.3; no API changes.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: call app.UseApiErrorHandling() before UseAuthentication: UseFastEndpointsApi adds the error handling after authorization, where a 401 or 403 had no body. Only the first call adds the middleware, so UseFastEndpointsApi still calls it safely. Nested validation field names are now camel-cased in every member (address.street, items[0].productName). The error responses gain the codes listed in the Athenex.Whimclean.Api.AspNetCore 2.3.0 notes.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

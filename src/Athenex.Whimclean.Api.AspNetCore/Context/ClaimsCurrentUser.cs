@@ -40,7 +40,8 @@ public sealed class ClaimsCurrentUser<TUserId>(
     /// <returns>
     /// <see langword="true" /> if a request with an authenticated
     /// principal is active, the claim is present, and its value parsed as
-    /// a <typeparamref name="TUserId" />; otherwise
+    /// a <typeparamref name="TUserId" /> other than the default value;
+    /// otherwise
     /// <see langword="false" />.
     /// </returns>
     public bool TryGetUserId([MaybeNullWhen(false)] out TUserId userId)
@@ -61,9 +62,11 @@ public sealed class ClaimsCurrentUser<TUserId>(
             return false;
         }
 
+        // A default identifier, such as an empty GUID, names no user.
         return TUserId.TryParse(
-            claimValue,
-            CultureInfo.InvariantCulture,
-            out userId);
+                claimValue,
+                CultureInfo.InvariantCulture,
+                out userId) &&
+            !EqualityComparer<TUserId>.Default.Equals(userId, default);
     }
 }

@@ -818,7 +818,7 @@ builder.Services.AddFastEndpointsApi();
 app.UseFastEndpointsApi();
 ```
 
-`UseFastEndpointsApi` applies the default `/api/v1` route prefix, the shared error handling, whole-value binding of list query filters and the Whimclean validation response. The prefix and FastEndpoints configuration are adjustable:
+`UseFastEndpointsApi` applies the default `/api/v1` route prefix, the shared error handling, whole-value binding of list query filters and the shared validation response. The prefix and FastEndpoints configuration are adjustable:
 
 ```csharp
 app.UseFastEndpointsApi(
@@ -878,7 +878,7 @@ app.MapHealthEndpoints();
 | Helper | Behavior |
 | --- | --- |
 | `MapHealthEndpoints` | Maps the anonymous `/health/live` and `/health/ready` endpoints; readiness runs the checks tagged `HealthCheckTags.Ready`; both are exempt from rate limiting. `AddDbContextCheck` comes from `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore`. |
-| `AddRequestRateLimiting` | A global fixed window per caller from the `RateLimiting` section (`PermitLimit`, default 300; `WindowSeconds`, default 60), validated through `RequestRateLimitOptions.Validate()`. Pair with `app.UseRateLimiter()`. |
+| `AddRequestRateLimiting` | A global fixed window per caller from the `RateLimiting` section (`PermitLimit`, default 300; `WindowSeconds`, default 60), validated through `RequestRateLimitOptions.Validate()`. Rejections answer 429 with `Retry-After`. Pair with `app.UseRateLimiter()`. |
 | `AddValidatedOptions` | Binds an options class to a section and validates it at startup. |
 | `AddTrustedProxies` | Trusts `X-Forwarded-For` and `X-Forwarded-Proto` only from the proxies in the `TrustedProxies` section (`Addresses`, `Networks`, `ForwardLimit`), so the rate limiter and the audit log see the client behind a reverse proxy. Pair with `app.UseForwardedHeaders()`. |
 | `ConfigurationPlaceholder.IsUnset` | Detects the `<set-via-user-secrets>` marker left in committed settings. Also in `Athenex.Whimclean.Application.Configuration` for code outside the API layer. |

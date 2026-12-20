@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Athenex.Whimclean.Api.AspNetCore.Errors;
+using Athenex.Whimclean.Api.AspNetCore.Operations;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -117,9 +118,34 @@ public sealed class ErrorHandlingPipelineTests
         Assert.Equal("Request.UnsupportedMediaType", Assert.IsType<ApiErrorResponse>(error).Code);
     }
 
+    [Fact]
+    public async Task RejectedByTheRateLimiter_AnswersWithRetryAfterAndTheErrorBody()
+    {
+        await using var host = await StartAsync(
+            app =>
+            {
+                app.UseApiErrorHandling();
+                app.UseRateLimiter();
+                app.UseMinimalApi(openApiRoutePattern: null);
+                app.MapGet("orders", () => "ok");
+            },
+            configureServices: services => services.AddRequestRateLimiting(
+                new RequestRateLimitOptions { PermitLimit = 1, WindowSeconds = 60 }));
+
+        Assert.Equal(HttpStatusCode.OK, (await host.Client.GetAsync("orders")).StatusCode);
+        var response = await host.Client.GetAsync("orders");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        var retryAfter = Assert.IsType<TimeSpan>(response.Headers.RetryAfter?.Delta);
+        Assert.InRange(retryAfter.TotalSeconds, 1, 60);
+        var error = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
+        Assert.Equal("Request.RateLimited", Assert.IsType<ApiErrorResponse>(error).Code);
+    }
+
     private static async Task<RunningHost> StartAsync(
         Action<WebApplication> configure,
-        string environment = "Production")
+        string environment = "Production",
+        Action<IServiceCollection>? configureServices = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -131,6 +157,7 @@ public sealed class ErrorHandlingPipelineTests
                 TestAuthenticationHandler.SchemeName,
                 _ => { });
         builder.Services.AddAuthorization();
+        configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
         configure(app);

@@ -445,6 +445,7 @@ builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub"
 ```
 
 - `TUserId` ต้อง implement `IParsable<TUserId>`
+- claim ที่ parse ได้ค่า default เช่น GUID ว่าง ถือว่าไม่มีผู้ใช้
 - การลงทะเบียนใช้ `TryAddScoped` ดังนั้น `ICurrentUser<TUserId>` ที่แอปพลิเคชันจัดให้เอง (เช่น system user ของ background job) จะชนะ
 
 ### จากตารางผู้ใช้ภายใน
@@ -513,7 +514,8 @@ app.MapHealthEndpoints();
 
 - ผู้เรียกใช้ key จาก subject (`user:{subject}`) คือ claim `sub` หรือ `ClaimTypes.NameIdentifier` เมื่อ principal ไม่มี `sub` เพราะ JWT bearer authentication เปลี่ยนชื่อ `sub` เป็น claim นั้น เว้นแต่ปิด inbound claim mapping
 - request ที่ไม่มี subject เช่น request แบบ anonymous ใช้ key จาก remote address (`ip:{address}`)
-- เมื่อปฏิเสธ ระบบตอบ 429
+- เมื่อปฏิเสธ ระบบตอบ 429 พร้อม header `Retry-After` เป็นวินาที และ error body `Request.RateLimited`
+- connection ที่ไม่มี remote address เช่น Unix socket หลัง proxy ในเครื่อง ได้ key `ip:` ผู้เรียกแบบ anonymous กลุ่มนี้จึงใช้ window ร่วมกัน ให้ลงทะเบียน `AddTrustedProxies` เพื่อให้ key เป็น address ของ client ที่ proxy ส่งต่อมา
 
 | การตั้งค่า (section `RateLimiting`) | ค่าเริ่มต้น | ความหมาย |
 | --- | ---: | --- |

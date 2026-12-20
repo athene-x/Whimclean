@@ -445,6 +445,7 @@ builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub"
 ```
 
 - `TUserId` must implement `IParsable<TUserId>`.
+- A claim that parses to the default value, such as an empty GUID, resolves no user.
 - Registration uses `TryAddScoped`, so an application-supplied `ICurrentUser<TUserId>` (for example a background-job system user) wins.
 
 ### From a local user table
@@ -513,7 +514,8 @@ app.MapHealthEndpoints();
 
 - A caller is keyed by its subject (`user:{subject}`): the `sub` claim, or `ClaimTypes.NameIdentifier` when the principal has no `sub`. JWT bearer authentication renames `sub` to that claim unless inbound claim mapping is off.
 - A request without a subject, such as an anonymous one, is keyed by the remote address (`ip:{address}`).
-- Rejections answer 429.
+- Rejections answer 429 with a `Retry-After` header in seconds and the `Request.RateLimited` error body.
+- A connection without a remote address, such as a Unix socket behind a local proxy, has the key `ip:`, so all such anonymous callers share one window. Register `AddTrustedProxies` so the key is the forwarded client address.
 
 | Setting (`RateLimiting` section) | Default | Meaning |
 | --- | ---: | --- |

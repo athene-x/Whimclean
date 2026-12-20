@@ -6,8 +6,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Athenex.Whimclean.Api.AspNetCore;
 
 /// <summary>
-/// Endpoint mapping conventions for Minimal APIs built on the Whimclean
-/// API package.
+/// Endpoint mapping conventions for Minimal APIs built on this package.
 /// </summary>
 public static class EndpointRouteBuilderExtensions
 {

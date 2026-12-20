@@ -50,6 +50,15 @@ public sealed class ClaimsCurrentUserTests
     }
 
     [Fact]
+    public void TryGetUserId_WithDefaultIdentifier_ResolvesNothing()
+    {
+        var currentUser = CreateCurrentUser(
+            CreatePrincipal(ClaimTypes.NameIdentifier, Guid.Empty.ToString()));
+
+        Assert.False(currentUser.TryGetUserId(out _));
+    }
+
+    [Fact]
     public void TryGetUserId_WithUnparsableClaim_ResolvesNothing()
     {
         var currentUser = CreateCurrentUser(
