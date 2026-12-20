@@ -33,7 +33,9 @@ public sealed class TenantResolutionMiddleware<TTenantId>(
         IRequestedTenantResolver<TTenantId> resolver,
         TenantContext<TTenantId> tenantContext)
     {
-        if (resolver.TryResolve(httpContext, out var tenantId))
+        // A resolver that yields the default identifier resolved nothing.
+        if (resolver.TryResolve(httpContext, out var tenantId) &&
+            !EqualityComparer<TTenantId>.Default.Equals(tenantId, default!))
         {
             tenantContext.SetRequestedTenant(tenantId);
         }

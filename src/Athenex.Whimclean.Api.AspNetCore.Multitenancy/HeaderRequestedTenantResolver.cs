@@ -34,8 +34,8 @@ public sealed class HeaderRequestedTenantResolver<TTenantId>(
     /// </param>
     /// <returns>
     /// <see langword="true"/> if the header appeared exactly once and its
-    /// value parsed as a <typeparamref name="TTenantId"/>; otherwise
-    /// <see langword="false"/>.
+    /// value parsed as a <typeparamref name="TTenantId"/> other than the
+    /// default value; otherwise <see langword="false"/>.
     /// </returns>
     public bool TryResolve(
         HttpContext httpContext,
@@ -47,6 +47,8 @@ public sealed class HeaderRequestedTenantResolver<TTenantId>(
             return false;
         }
 
-        return TTenantId.TryParse(value, CultureInfo.InvariantCulture, out tenantId!);
+        // A default identifier, such as an empty GUID, names no tenant.
+        return TTenantId.TryParse(value, CultureInfo.InvariantCulture, out tenantId!) &&
+            !EqualityComparer<TTenantId>.Default.Equals(tenantId, default!);
     }
 }

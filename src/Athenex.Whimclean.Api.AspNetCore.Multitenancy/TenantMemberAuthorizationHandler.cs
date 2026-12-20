@@ -49,7 +49,8 @@ public sealed class TenantMemberAuthorizationHandler<TUserId, TTenantId>(
         TenantMemberRequirement requirement)
     {
         if (!currentUser.TryGetUserId(out var userId) ||
-            !requestedTenant.TryGetTenantId(out var tenantId))
+            !requestedTenant.TryGetTenantId(out var tenantId) ||
+            EqualityComparer<TTenantId>.Default.Equals(tenantId, default!))
         {
             return;
         }

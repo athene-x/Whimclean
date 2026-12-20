@@ -70,13 +70,27 @@ public sealed class TenantContext<TTenantId> :
 
     internal void SetRequestedTenant(TTenantId tenantId)
     {
+        ThrowIfDefault(tenantId);
         requestedTenantId = tenantId;
         HasRequestedTenant = true;
     }
 
     internal void EstablishCurrentTenant(TTenantId tenantId)
     {
+        ThrowIfDefault(tenantId);
         currentTenantId = tenantId;
         HasCurrentTenant = true;
+    }
+
+    // The callers skip a default identifier; reaching here with one is a
+    // bug that would otherwise scope the request to no tenant.
+    private static void ThrowIfDefault(TTenantId tenantId)
+    {
+        if (EqualityComparer<TTenantId>.Default.Equals(tenantId, default!))
+        {
+            throw new ArgumentException(
+                "The tenant ID cannot be the default value.",
+                nameof(tenantId));
+        }
     }
 }

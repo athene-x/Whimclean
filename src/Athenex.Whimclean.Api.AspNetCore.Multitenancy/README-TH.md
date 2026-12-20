@@ -85,6 +85,7 @@ generic argument ตัวแรกคือชนิด ID ของ current us
 - ต้องมีค่า header หนึ่งค่าพอดี
 - ถ้าไม่มี header ระบบจะไม่ resolve tenant ใดเลย
 - ถ้า header ซ้ำ ระบบถือว่ากำกวม และจะไม่ resolve tenant ใดเลย
+- id ที่เป็นค่า default (ว่าง) เช่น `00000000-0000-0000-0000-000000000000` จะไม่ resolve tenant ใดเลย policy `TenantMember` จึงตอบ 403 middleware ของการ resolve และ policy ก็ข้าม id ที่เป็นค่า default จาก resolver ที่เขียนเองด้วย
 
 ## ลำดับ middleware
 

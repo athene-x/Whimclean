@@ -49,6 +49,20 @@ public sealed class TenantResolutionMiddlewareTests
         Assert.False(tenantContext.TryGetRequestedTenantId(out _));
     }
 
+    [Fact]
+    public async Task InvokeAsync_WithDefaultTenantIdentifier_RecordsNothing()
+    {
+        var tenantContext = new TenantContext<Guid>();
+        var middleware = new TenantResolutionMiddleware<Guid>(_ => Task.CompletedTask);
+
+        await middleware.InvokeAsync(
+            new DefaultHttpContext(),
+            new FixedResolver(Guid.Empty),
+            tenantContext);
+
+        Assert.False(tenantContext.TryGetRequestedTenantId(out _));
+    }
+
     private sealed class FixedResolver(Guid? tenantId)
         : IRequestedTenantResolver<Guid>
     {

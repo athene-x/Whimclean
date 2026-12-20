@@ -44,6 +44,39 @@ public sealed class MultitenancyTests
     }
 
     [Fact]
+    public void HeaderResolver_RejectsDefaultTenantIdentifier()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers["X-Tenant-Id"] = Guid.Empty.ToString();
+        var resolver = new HeaderRequestedTenantResolver<Guid>(
+            Options.Create(new HeaderTenantResolutionOptions()));
+
+        Assert.False(resolver.TryResolve(context, out _));
+    }
+
+    [Fact]
+    public async Task TenantMemberHandler_WithDefaultRequestedTenant_LeavesRequirementUnmet()
+    {
+        var tenantContext = new TenantContext<Guid>();
+        var validator = new TokenCapturingAccessValidator();
+        var authorizationContext = new AuthorizationHandlerContext(
+            [new TenantMemberRequirement()],
+            new System.Security.Claims.ClaimsPrincipal(),
+            resource: null);
+        var handler = new TenantMemberAuthorizationHandler<Guid, Guid>(
+            new FixedCurrentUser(Guid.NewGuid()),
+            new FixedRequestedTenant(Guid.Empty),
+            validator,
+            tenantContext);
+
+        await handler.HandleAsync(authorizationContext);
+
+        Assert.False(authorizationContext.HasSucceeded);
+        Assert.False(validator.WasCalled);
+        Assert.False(tenantContext.TryGetTenantId(out _));
+    }
+
+    [Fact]
     public async Task TenantMemberHandler_EstablishesAuthorizedTenant()
     {
         var userId = Guid.NewGuid();
@@ -196,12 +229,15 @@ public sealed class MultitenancyTests
     {
         public CancellationToken CapturedToken { get; private set; }
 
+        public bool WasCalled { get; private set; }
+
         public Task<bool> HasAccessAsync(
             Guid userId,
             Guid tenantId,
             CancellationToken cancellationToken = default)
         {
             CapturedToken = cancellationToken;
+            WasCalled = true;
             return Task.FromResult(true);
         }
     }

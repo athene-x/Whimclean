@@ -85,6 +85,7 @@ The policy name can be changed through the `policyName` parameter. `Multitenancy
 - Exactly one header value is required.
 - A missing header resolves nothing.
 - A repeated header is treated as ambiguous and resolves nothing.
+- A default (empty) identifier, such as `00000000-0000-0000-0000-000000000000`, resolves nothing, so the `TenantMember` policy answers 403. The resolution middleware and the policy also skip a default identifier from a custom resolver.
 
 ## Middleware order
 
