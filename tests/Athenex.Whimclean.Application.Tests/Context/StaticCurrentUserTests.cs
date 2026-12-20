@@ -22,4 +22,13 @@ public sealed class StaticCurrentUserTests
         Assert.Throws<ArgumentNullException>(
             () => new StaticCurrentUser<string>(null!));
     }
+
+    [Fact]
+    public void Constructor_RejectsDefaultUserId()
+    {
+        Assert.Throws<ArgumentException>(
+            () => new StaticCurrentUser<Guid>(Guid.Empty));
+        Assert.Throws<ArgumentException>(
+            () => new StaticCurrentUser<int>(0));
+    }
 }

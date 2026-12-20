@@ -8,12 +8,27 @@ namespace Athenex.Whimclean.Application.Queries;
 public static class EnumFilter
 {
     /// <summary>
-    /// Parses <paramref name="value" /> case-insensitively into a defined
-    /// member of <typeparamref name="TEnum" />.
+    /// Parses <paramref name="value" /> into a defined member of
+    /// <typeparamref name="TEnum" /> by name, ignoring case and surrounding
+    /// whitespace. Numbers (<c>"1"</c>) and comma-separated lists
+    /// (<c>"A,B"</c>) are rejected, so a filter never depends on the
+    /// numeric values or the order of the members.
     /// </summary>
     public static bool TryParse<TEnum>(string value, out TEnum result)
-        where TEnum : struct, Enum =>
-        Enum.TryParse(value, true, out result) && Enum.IsDefined(result);
+        where TEnum : struct, Enum
+    {
+        var name = value.AsSpan().Trim();
+
+        if (name.IsEmpty ||
+            !(char.IsLetter(name[0]) || name[0] == '_') ||
+            name.Contains(','))
+        {
+            result = default;
+            return false;
+        }
+
+        return Enum.TryParse(name, true, out result) && Enum.IsDefined(result);
+    }
 
     /// <summary>
     /// Parses every value of <paramref name="values" /> that names a

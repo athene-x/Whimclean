@@ -32,7 +32,7 @@ public sealed class CreateOrderHandler(ICurrentUser<Guid> currentUser)
 - The interface exposes one member, `TryGetUserId(out TUserId userId)`.
 - `GetRequiredUserId()` is an extension method in `CurrentUserExtensions`.
 - The API or host implements this interface from claims, a system-user identity, or another trusted execution context.
-- `StaticCurrentUser<TUserId>` is a ready-made implementation that always answers with one fixed user id, for background jobs and tests.
+- `StaticCurrentUser<TUserId>` is a ready-made implementation that always answers with one fixed user id, for background jobs and tests. Its constructor rejects the default value of `TUserId` (for example `Guid.Empty`), which names no user.
 
 ### Set the current user outside a request
 
@@ -51,6 +51,10 @@ await unitOfWork.CommitAsync(cancellationToken);
 The EF Core infrastructure package registers its business context as this contract.
 
 When the database reports a concurrency conflict, that package throws `PersistenceConcurrencyException` (in `Athenex.Whimclean.Application.Persistence`), so application code never depends on EF Core exception types.
+
+`CommitAsync` also throws `CurrentUserRequiredException` when there are changes but no current user to attribute them to.
+
+Domain events are dispatched after the save. If a handler fails, the changes are already stored and the queued events cleared: do not re-run the operation, or the changes are applied a second time. The EF Core package reports this case with `DomainEventDispatchException`, the only place the undelivered events are listed.
 
 ## Validated list queries
 
@@ -131,7 +135,7 @@ A query that supports `or` reads `Filter`.
 
 ### Enum filter values
 
-`EnumFilter` (in `Athenex.Whimclean.Application.Queries`) parses filter values into enum members case-insensitively and rejects undefined values:
+`EnumFilter` (in `Athenex.Whimclean.Application.Queries`) parses filter values into enum members by name, case-insensitively, and rejects undefined values. Numbers (`"1"`) and comma-separated lists are rejected too, so a filter never depends on the numeric values or order of the members:
 
 - `TryParse<TEnum>` handles one value;
 - `Parse<TEnum>` keeps the valid members of a list.

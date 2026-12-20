@@ -80,6 +80,8 @@ public sealed class ListQueryRequestValidatorTests
     [InlineData(null, "email:eq:x", "Filter field 'email' is not supported.")]
     [InlineData(null, "status:cn:act", "Filter operator 'Contains' is not supported for field 'status'.")]
     [InlineData(null, "status:eq:deleted", "Filter value 'deleted' is not valid for field 'status'.")]
+    [InlineData(null, "status:eq:1", "Filter value '1' is not valid for field 'status'.")]
+    [InlineData(null, "status:in:active,0", "Filter value '0' is not valid for field 'status'.")]
     public void RestrictedValidator_RejectsUnknownFieldsOperatorsAndValues(
         string? sort,
         string? filter,

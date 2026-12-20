@@ -246,7 +246,7 @@ allow-list เพิ่มกฎเฉพาะของแต่ละ endpoint
 | `AllowSortFields(params string[] fields)` | เฉพาะฟิลด์ที่ระบุเท่านั้นที่ปรากฏใน `sort` ได้ |
 | `AllowFilterField(field, params operators)` | ฟิลด์นี้กรองได้ด้วย operator ที่ระบุ (`Equal` และ `In` เมื่อไม่ระบุ) และรับค่าใดก็ได้ |
 | `AllowFilterField(field, isValidValue, params operators)` | เหมือนข้างต้น แต่รับเฉพาะค่าที่ predicate คืน `true` |
-| `AllowEnumFilterField<TEnum>(field, params operators)` | เหมือนข้างต้น แต่รับเฉพาะชื่อสมาชิกของ `TEnum` โดยไม่สนตัวพิมพ์ใหญ่เล็ก |
+| `AllowEnumFilterField<TEnum>(field, params operators)` | เหมือนข้างต้น แต่รับเฉพาะชื่อสมาชิกของ `TEnum` โดยไม่สนตัวพิมพ์ใหญ่เล็ก (ไม่รับค่าตัวเลข) |
 | `AllowOrWithin(params string[] fields)` | expression ของ `filter` ต่อการเปรียบเทียบของฟิลด์เดียวกันด้วย `or` ได้ สำหรับแต่ละฟิลด์ที่ระบุ |
 | `AllowOrAcross(params string[] fields)` | expression ของ `filter` ต่อการเปรียบเทียบของฟิลด์ในชุดนี้ด้วย `or` ได้ ทั้งข้ามฟิลด์และภายในฟิลด์เดียวกัน ต้องระบุอย่างน้อยสองฟิลด์ |
 

@@ -20,9 +20,21 @@ public sealed class StaticCurrentUser<TUserId> : ICurrentUser<TUserId>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="userId" /> is <see langword="null" />.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="userId" /> is the default value of
+    /// <typeparamref name="TUserId" /> (for example
+    /// <see cref="Guid.Empty" />), which names no user.
+    /// </exception>
     public StaticCurrentUser(TUserId userId)
     {
         ArgumentNullException.ThrowIfNull(userId);
+
+        if (EqualityComparer<TUserId>.Default.Equals(userId, default!))
+        {
+            throw new ArgumentException(
+                "The user ID cannot be the default value.",
+                nameof(userId));
+        }
         _userId = userId;
     }
 

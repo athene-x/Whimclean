@@ -32,7 +32,7 @@ public sealed class CreateOrderHandler(ICurrentUser<Guid> currentUser)
 - interface นี้มีสมาชิกเดียวคือ `TryGetUserId(out TUserId userId)`
 - `GetRequiredUserId()` เป็น extension method ใน `CurrentUserExtensions`
 - API หรือ host เป็นผู้ implement interface นี้จาก claim, identity ของ system user หรือบริบทการทำงานอื่นที่เชื่อถือได้
-- `StaticCurrentUser<TUserId>` เป็น implementation สำเร็จรูปที่ตอบ user id คงที่ค่าเดียวเสมอ ใช้กับ background job และการทดสอบ
+- `StaticCurrentUser<TUserId>` เป็น implementation สำเร็จรูปที่ตอบ user id คงที่ค่าเดียวเสมอ ใช้กับ background job และการทดสอบ constructor ปฏิเสธค่า default ของ `TUserId` (เช่น `Guid.Empty`) เพราะไม่ได้ระบุ user คนใด
 
 ### กำหนดผู้ใช้ปัจจุบันนอก request
 
@@ -51,6 +51,10 @@ await unitOfWork.CommitAsync(cancellationToken);
 แพ็กเกจ EF Core infrastructure ลงทะเบียน business context ของตนเป็น contract นี้
 
 เมื่อฐานข้อมูลรายงาน concurrency conflict แพ็กเกจนั้นจะ throw `PersistenceConcurrencyException` (ใน `Athenex.Whimclean.Application.Persistence`) โค้ด application จึงไม่ต้องพึ่งพาชนิด exception ของ EF Core เลย
+
+`CommitAsync` ยัง throw `CurrentUserRequiredException` เมื่อมีการเปลี่ยนแปลงแต่ไม่มี current user ให้ระบุว่าใครเป็นคนทำ
+
+domain event ถูก dispatch หลังบันทึก ถ้า handler ล้มเหลว แปลว่าการเปลี่ยนแปลงถูกบันทึกและ event ที่ค้างถูกล้างไปแล้ว ห้ามเรียก operation นั้นซ้ำ ไม่เช่นนั้นการเปลี่ยนแปลงจะเกิดขึ้นสองครั้ง แพ็กเกจ EF Core แจ้งกรณีนี้ด้วย `DomainEventDispatchException` ซึ่งเป็นที่เดียวที่มีรายการ event ที่ยังส่งไม่ถึง
 
 ## list query ที่ผ่านการตรวจสอบ
 
@@ -131,7 +135,7 @@ query ที่รองรับ `or` อ่าน `Filter`
 
 ### ค่า enum ใน filter
 
-`EnumFilter` (ใน `Athenex.Whimclean.Application.Queries`) แปลงค่าของ filter เป็นสมาชิกของ enum โดยไม่สนใจตัวพิมพ์เล็กใหญ่ และปฏิเสธค่าที่ไม่ได้นิยามไว้:
+`EnumFilter` (ใน `Athenex.Whimclean.Application.Queries`) แปลงค่าของ filter เป็นสมาชิกของ enum ด้วยชื่อ โดยไม่สนใจตัวพิมพ์เล็กใหญ่ และปฏิเสธค่าที่ไม่ได้นิยามไว้ ค่าที่เป็นตัวเลข (`"1"`) และรายการที่คั่นด้วยจุลภาคก็ถูกปฏิเสธด้วย filter จึงไม่ผูกกับค่าตัวเลขหรือลำดับของสมาชิก:
 
 - `TryParse<TEnum>` จัดการค่าเดียว
 - `Parse<TEnum>` เก็บเฉพาะสมาชิกที่ถูกต้องจากรายการ
