@@ -4,7 +4,7 @@ namespace Athenex.Whimclean.Auditing;
 /// What a command does, for the audit log. Commands that create an entity
 /// leave <see cref="EntityId" /> null; the behavior fills it from a
 /// successful <c>Result&lt;TId&gt;</c> whose value is a <see cref="Guid" />,
-/// string or number. Domain event handlers may complete
+/// string or number, formatted with the invariant culture. Domain event handlers may complete
 /// <see cref="EntityReference" /> and <see cref="TenantId" /> through the
 /// <see cref="IAuditChangeCollector" />.
 /// </summary>

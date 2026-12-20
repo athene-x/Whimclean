@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq.Expressions;
 using Athenex.Whimclean.Domain.Results;
 using Athenex.Whimclean.Infrastructure.DomainEvents;
@@ -167,7 +168,13 @@ public sealed class AuditCommandBehavior<TMessage, TResponse>
             response).Compile();
 
         return response => response is Result { IsSuccess: true }
-            ? readValue(response)?.ToString()
+            ? Format(readValue(response))
             : null;
     }
+
+    // Invariant, so a number reads the same whatever the server culture.
+    private static string? Format(object? value) =>
+        value is IFormattable formattable
+            ? formattable.ToString(null, CultureInfo.InvariantCulture)
+            : value?.ToString();
 }

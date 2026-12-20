@@ -2,7 +2,7 @@
 
 [ภาษาไทย](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Auditing/README-TH.md)
 
-An audit log for Whimclean applications. Every command marked as audited is recorded with its actor, target, outcome and the field changes its domain events reported. It is recorded whether it succeeded, failed or threw.
+An audit log for applications built on Mediator. Every command marked as audited is recorded with its actor, target, outcome and the field changes its domain events reported. It is recorded whether it succeeded, failed or threw.
 
 Entries are written outside the command's unit of work, so a failed attempt still leaves a trace while its own changes roll back.
 
@@ -74,7 +74,7 @@ public sealed record SuspendTenantCommand(Guid TenantId, string Reason)
 | `Reason` | optional | Reason the caller gave. |
 | `Metadata` | optional | A dictionary serialized as a JSON object. |
 
-- A command that creates an entity leaves `EntityId` null. The behavior fills it from a successful `Result<TValue>` whose value is a `Guid`, a string or a primitive such as a number.
+- A command that creates an entity leaves `EntityId` null. The behavior fills it from a successful `Result<TValue>` whose value is a `Guid`, a string or a primitive such as a number. Numbers are formatted with the invariant culture, so `1.5` never becomes `1,5`.
 - `TenantId` must be of the tenant id type registered with `AddAuditing`. A value of another type is ignored.
 
 ## Report changes from domain events
@@ -106,6 +106,8 @@ public sealed class TenantRenamedAuditHandler(IAuditChangeCollector collector)
 | `SetTenantId(tenantId)` | Sets the tenant for the entry. |
 
 Values the descriptor already names win over the collector's.
+
+Pass scalar values to `Add`: strings, numbers, dates and identifiers. The values are serialized as JSON by their runtime type after the command commits. An entity with navigation properties can fail that serialization, which then fails the request, or store far more than intended. Never pass secrets such as passwords, tokens or keys; record that they changed, with masked values.
 
 Each audited command collects into a frame of its own in the default `AuditChangeCollector`. An entry holds only what was reported while its command ran:
 

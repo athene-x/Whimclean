@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Audit log สำหรับแอปพลิเคชัน Whimclean ระบบบันทึกทุก command ที่ทำเครื่องหมายว่าต้อง audit พร้อมผู้กระทำ เป้าหมาย ผลลัพธ์ และการเปลี่ยนแปลงของ field ที่ domain event รายงาน ระบบบันทึกไม่ว่า command นั้นจะสำเร็จ ล้มเหลว หรือ throw
+Audit log สำหรับแอปพลิเคชันที่ใช้ Mediator ระบบบันทึกทุก command ที่ทำเครื่องหมายว่าต้อง audit พร้อมผู้กระทำ เป้าหมาย ผลลัพธ์ และการเปลี่ยนแปลงของ field ที่ domain event รายงาน ระบบบันทึกไม่ว่า command นั้นจะสำเร็จ ล้มเหลว หรือ throw
 
 ระบบเขียนรายการนอก unit of work ของ command ความพยายามที่ล้มเหลวจึงยังทิ้งร่องรอยไว้ ขณะที่การเปลี่ยนแปลงของมันเอง roll back
 
@@ -74,7 +74,7 @@ public sealed record SuspendTenantCommand(Guid TenantId, string Reason)
 | `Reason` | เลือกได้ | เหตุผลที่ผู้เรียกให้ไว้ |
 | `Metadata` | เลือกได้ | dictionary ที่ serialize เป็น JSON object |
 
-- command ที่สร้าง entity ปล่อย `EntityId` เป็น null แล้ว behavior จะเติมให้จาก `Result<TValue>` ที่สำเร็จ ซึ่งมีค่าเป็น `Guid`, string หรือชนิด primitive เช่นตัวเลข
+- command ที่สร้าง entity ปล่อย `EntityId` เป็น null แล้ว behavior จะเติมให้จาก `Result<TValue>` ที่สำเร็จ ซึ่งมีค่าเป็น `Guid`, string หรือชนิด primitive เช่นตัวเลข ตัวเลขจัดรูปแบบด้วย invariant culture `1.5` จึงไม่กลายเป็น `1,5`
 - `TenantId` ต้องเป็นชนิดของ tenant id ที่ลงทะเบียนกับ `AddAuditing` ระบบไม่ใช้ค่าที่เป็นชนิดอื่น
 
 ## รายงานการเปลี่ยนแปลงจาก domain event
@@ -106,6 +106,8 @@ public sealed class TenantRenamedAuditHandler(IAuditChangeCollector collector)
 | `SetTenantId(tenantId)` | กำหนด tenant ของรายการ |
 
 ค่าที่ descriptor ระบุไว้แล้วมีผลเหนือค่าจาก collector
+
+ส่งค่า scalar ให้ `Add` เช่น string ตัวเลข วันที่ และ identifier ระบบแปลงค่าเป็น JSON ตามชนิดจริงตอนรันหลัง command commit entity ที่มี navigation property อาจทำให้การแปลงล้มเหลวและ request ล้มตามไปด้วย หรือบันทึกข้อมูลมากกว่าที่ตั้งใจ ห้ามส่งข้อมูลลับ เช่น รหัสผ่าน token หรือ key ให้บันทึกเพียงว่ามีการเปลี่ยนแปลงโดยปิดบังค่าไว้
 
 ใน `AuditChangeCollector` ตัวเริ่มต้น audited command แต่ละตัวเก็บค่าในกรอบของตัวเอง รายการหนึ่งจึงมีเฉพาะสิ่งที่รายงานระหว่างที่ command ของมันทำงาน:
 

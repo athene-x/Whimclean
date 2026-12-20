@@ -23,6 +23,12 @@ public interface IAuditChangeCollector
     object? TenantId { get; }
 
     /// <summary>Records that <paramref name="field" /> changed.</summary>
+    /// <remarks>
+    /// Pass scalar values such as strings, numbers, dates and identifiers,
+    /// never secrets. The values are serialized as JSON by their runtime
+    /// type after the command commits; an entity with navigation
+    /// properties can fail the serialization or store more than intended.
+    /// </remarks>
     void Add(string field, object? oldValue, object? newValue);
 
     /// <summary>Sets the entity reference for the entry.</summary>

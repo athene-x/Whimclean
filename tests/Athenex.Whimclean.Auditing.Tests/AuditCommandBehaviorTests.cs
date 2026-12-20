@@ -1,3 +1,4 @@
+using System.Globalization;
 using Athenex.Whimclean.Domain.Results;
 using Athenex.Whimclean.Infrastructure.DomainEvents;
 using Microsoft.Extensions.Logging;
@@ -225,5 +226,28 @@ public sealed class AuditCommandBehaviorTests
             new RenameThingCommand(Guid.NewGuid()),
             (_, _) => ValueTask.FromResult(Result.Success()),
             CancellationToken.None).AsTask());
+    }
+
+    [Fact]
+    public async Task Handle_FormatsANumericCreatedIdWithTheInvariantCulture()
+    {
+        var recorder = new RecordingRecorder();
+        var behavior = new AuditCommandBehavior<MeasureThingCommand, Result<double>>(recorder);
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+
+        try
+        {
+            await behavior.Handle(
+                new MeasureThingCommand(),
+                (_, _) => ValueTask.FromResult(Result<double>.Success(1.5)),
+                CancellationToken.None);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+
+        Assert.Equal("1.5", Assert.Single(recorder.Records).CreatedId);
     }
 }

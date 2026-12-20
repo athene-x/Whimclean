@@ -23,6 +23,11 @@ internal sealed record DescribeThingCommand : ICommand<Result<ThingDto>>, IAudit
 
 internal sealed record ThingDto(string Name);
 
+internal sealed record MeasureThingCommand : ICommand<Result<double>>, IAuditedCommand
+{
+    public AuditDescriptor Describe() => new("Thing.Measure", "Thing");
+}
+
 internal sealed class RecordingRecorder : IAuditLogRecorder
 {
     public List<(AuditDescriptor Descriptor, AuditResult Result, string? ErrorCode, string? CreatedId)> Records { get; } = [];
