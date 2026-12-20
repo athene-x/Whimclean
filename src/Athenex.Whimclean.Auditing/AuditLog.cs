@@ -4,8 +4,9 @@ namespace Athenex.Whimclean.Auditing;
 
 /// <summary>
 /// One recorded command outcome. Text fields are trimmed and truncated to
-/// the declared maximum lengths so a hostile user agent or reason can
-/// never fail the write; <see cref="Changes" /> and
+/// the declared maximum lengths, never between the two halves of a
+/// surrogate pair, so a hostile user agent or reason can never fail the
+/// write; <see cref="Changes" /> and
 /// <see cref="Metadata" /> hold JSON documents the application maps to a
 /// JSON column. The application owns the migration; the table mapping is
 /// its own or the one in
@@ -169,6 +170,17 @@ public sealed class AuditLog<TUserId, TTenantId> : Entity<Guid>
 
         var trimmed = value.Trim();
 
-        return trimmed.Length <= maximumLength ? trimmed : trimmed[..maximumLength];
+        if (trimmed.Length <= maximumLength)
+        {
+            return trimmed;
+        }
+
+        // Never keep half of a surrogate pair: strict UTF-8 encoders, such
+        // as the one Npgsql writes with, reject a lone surrogate.
+        var length = char.IsHighSurrogate(trimmed[maximumLength - 1])
+            ? maximumLength - 1
+            : maximumLength;
+
+        return trimmed[..length];
     }
 }

@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Athenex.Whimclean.Auditing.Tests;
 
 public sealed class AuditLogTests
@@ -45,5 +47,43 @@ public sealed class AuditLogTests
             Guid.NewGuid(), DateTimeOffset.UtcNow, AuditActor<Guid>.System, " ", new AuditTarget<Guid>("T"), AuditResult.Success));
         Assert.Throws<ArgumentException>(() => AuditLog<Guid, Guid>.Create(
             Guid.NewGuid(), DateTimeOffset.UtcNow, AuditActor<Guid>.System, "A", new AuditTarget<Guid>(" "), AuditResult.Success));
+    }
+
+    [Fact]
+    public void Create_NeverTruncatesBetweenTheHalvesOfASurrogatePair()
+    {
+        // The emoji takes two chars; the limit falls between them.
+        var reason = new string('a', AuditLog<Guid, Guid>.MaximumReasonLength - 1) + "\U0001F600";
+
+        var entry = AuditLog<Guid, Guid>.Create(
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            AuditActor<Guid>.System,
+            "A",
+            new AuditTarget<Guid>("T"),
+            AuditResult.Success,
+            reason: reason);
+
+        Assert.Equal(new string('a', AuditLog<Guid, Guid>.MaximumReasonLength - 1), entry.Reason);
+        // A strict encoder, like Npgsql's, accepts the stored value.
+        _ = new UTF8Encoding(false, throwOnInvalidBytes: true).GetBytes(entry.Reason!);
+    }
+
+    [Fact]
+    public void Create_KeepsASurrogatePairThatFitsWhole()
+    {
+        var reason = new string('a', AuditLog<Guid, Guid>.MaximumReasonLength - 2) + "\U0001F600" + "tail";
+
+        var entry = AuditLog<Guid, Guid>.Create(
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            AuditActor<Guid>.System,
+            "A",
+            new AuditTarget<Guid>("T"),
+            AuditResult.Success,
+            reason: reason);
+
+        Assert.Equal(AuditLog<Guid, Guid>.MaximumReasonLength, entry.Reason!.Length);
+        Assert.EndsWith("\U0001F600", entry.Reason);
     }
 }

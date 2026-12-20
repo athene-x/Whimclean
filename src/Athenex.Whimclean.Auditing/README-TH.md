@@ -139,7 +139,7 @@ public sealed class AuditLogWriter(IDbContextFactory<AuditLogDbContext> factory)
 
 map `Changes` และ `Metadata` เป็น JSON column โดย `AuditJson` สร้างเอกสาร JSON ด้วยค่าเริ่มต้นแบบ web (camelCase) และคง null ไว้ การเปลี่ยนค่าเป็น `null` จึงยังมองเห็นได้
 
-กำหนดขนาด column ข้อความตามค่า `AuditLog<,>.Maximum…Length` โดย entity จะ trim และตัดข้อความให้พอดีกับขนาดเหล่านั้น การเขียนจึงไม่ล้มเหลวเพราะความยาวเลย:
+กำหนดขนาด column ข้อความตามค่า `AuditLog<,>.Maximum…Length` โดย entity จะ trim และตัดข้อความให้พอดีกับขนาดเหล่านั้น การเขียนจึงไม่ล้มเหลวเพราะความยาวเลย entity ไม่ตัดกลาง surrogate pair เช่น emoji ข้อความที่ถูกตัดจึงอาจสั้นกว่าขนาดสูงสุดหนึ่ง char:
 
 | ค่าคงที่ | ความยาว |
 | --- | --- |

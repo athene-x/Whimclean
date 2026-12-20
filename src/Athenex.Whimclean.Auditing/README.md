@@ -139,7 +139,7 @@ public sealed class AuditLogWriter(IDbContextFactory<AuditLogDbContext> factory)
 
 Map `Changes` and `Metadata` to a JSON column. `AuditJson` produces the JSON documents with web defaults (camelCase) and keeps nulls, so a change to `null` stays visible.
 
-Give the text columns the `AuditLog<,>.Maximum…Length` sizes. The entity trims and truncates to those, so writes never fail on length:
+Give the text columns the `AuditLog<,>.Maximum…Length` sizes. The entity trims and truncates to those, so writes never fail on length. It never cuts between the two halves of a surrogate pair, such as an emoji, so a truncated value can be one char shorter than the limit:
 
 | Constant | Length |
 | --- | --- |
