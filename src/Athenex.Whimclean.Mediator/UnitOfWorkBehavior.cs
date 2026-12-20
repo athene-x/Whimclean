@@ -13,6 +13,12 @@ namespace Athenex.Whimclean.Mediator;
 /// unpersisted. Queries and notifications are unaffected: the behavior
 /// only binds to messages implementing <see cref="ICommand{TResponse}" />.
 /// </summary>
+/// <remarks>
+/// A command sent from inside another command handler commits on its own,
+/// and because both share the scoped unit of work, that commit also saves
+/// the outer handler's pending changes. Do not send commands from command
+/// handlers.
+/// </remarks>
 /// <typeparam name="TMessage">Command being handled.</typeparam>
 /// <typeparam name="TResponse">Handler response type.</typeparam>
 public sealed class UnitOfWorkBehavior<TMessage, TResponse>(

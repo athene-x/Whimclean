@@ -9,6 +9,8 @@ namespace Athenex.Whimclean.Mediator;
 /// delivered to every registered handler; this base performs the type
 /// filter so <see cref="HandleAsync" /> runs only for
 /// <typeparamref name="TEvent" /> and returns synchronously otherwise.
+/// Every handler is still constructed, with its dependencies, for every
+/// dispatched event, so keep constructors cheap.
 /// </summary>
 /// <typeparam name="TEvent">Domain event the handler reacts to.</typeparam>
 public abstract class DomainEventHandler<TEvent>

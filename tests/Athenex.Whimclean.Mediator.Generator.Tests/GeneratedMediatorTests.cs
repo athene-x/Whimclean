@@ -57,6 +57,24 @@ public sealed class GeneratedMediatorTests
     }
 
     [Fact]
+    public async Task FailingAsyncHandlers_AllRunAndFailTogether()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+        var dispatcher = scope.ServiceProvider
+            .GetRequiredService<IDomainEventDispatcher>();
+        var sink = scope.ServiceProvider.GetRequiredService<EventSink>();
+
+        // Pins the default ForeachAwaitPublisher behavior the README
+        // describes: an asynchronous failure does not stop later handlers.
+        var exception = await Assert.ThrowsAsync<AggregateException>(() =>
+            dispatcher.DispatchAsync(new ShipmentFailed()));
+
+        Assert.Equal(2, exception.InnerExceptions.Count);
+        Assert.Equal(2, sink.FailedHandlers);
+    }
+
+    [Fact]
     public async Task Command_CommitsUnitOfWorkThroughGeneratedPipeline()
     {
         using var provider = BuildProvider();
@@ -110,6 +128,8 @@ public sealed record UnhandledEvent : DomainEvent;
 
 public sealed record AuditRequested : DomainEvent;
 
+public sealed record ShipmentFailed : DomainEvent;
+
 // Deliberately has no handler.
 #pragma warning disable MSG0005
 public sealed record UnhandledQuery : IQuery<int>;
@@ -120,6 +140,8 @@ public sealed class EventSink
     public List<OrderPlaced> Placed { get; } = [];
 
     public List<OrderCancelled> Cancelled { get; } = [];
+
+    public int FailedHandlers { get; set; }
 }
 
 public sealed class OrderPlacedHandler(EventSink sink)
@@ -143,6 +165,32 @@ public sealed class OrderCancelledHandler(EventSink sink)
     {
         sink.Cancelled.Add(domainEvent);
         return ValueTask.CompletedTask;
+    }
+}
+
+public sealed class FirstShipmentFailedHandler(EventSink sink)
+    : DomainEventHandler<ShipmentFailed>
+{
+    protected override async ValueTask HandleAsync(
+        ShipmentFailed domainEvent,
+        CancellationToken cancellationToken)
+    {
+        sink.FailedHandlers++;
+        await Task.Yield();
+        throw new InvalidOperationException("first");
+    }
+}
+
+public sealed class SecondShipmentFailedHandler(EventSink sink)
+    : DomainEventHandler<ShipmentFailed>
+{
+    protected override async ValueTask HandleAsync(
+        ShipmentFailed domainEvent,
+        CancellationToken cancellationToken)
+    {
+        sink.FailedHandlers++;
+        await Task.Yield();
+        throw new InvalidOperationException("second");
     }
 }
 

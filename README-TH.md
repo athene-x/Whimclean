@@ -185,7 +185,8 @@ builder.Services.AddPostgreSqlUnitOfWork<ApplicationDbContext>(
     builder.Configuration.GetConnectionString("Default")!);
 
 // Commands
-builder.Services.AddMediator();
+builder.Services.AddMediator(options =>
+    options.ServiceLifetime = ServiceLifetime.Scoped);
 builder.Services.AddUnitOfWorkBehavior();
 
 // API host

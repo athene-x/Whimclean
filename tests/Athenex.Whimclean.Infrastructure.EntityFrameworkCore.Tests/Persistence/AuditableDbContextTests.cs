@@ -364,6 +364,46 @@ public sealed class AuditableDbContextTests
     }
 
     [Fact]
+    public async Task SaveChangesAsync_LetsAHandlerCommitDuringDispatch()
+    {
+        var databaseRoot = new InMemoryDatabaseRoot();
+        var databaseName = Guid.NewGuid().ToString();
+        var dispatcher = new CommittingDispatcher();
+        var aggregateId = Guid.NewGuid();
+
+        await using (var context = CreateContext(
+                         Guid.NewGuid(),
+                         Now,
+                         dispatcher,
+                         databaseRoot,
+                         databaseName))
+        {
+            var aggregate = new TestAggregate(aggregateId);
+            dispatcher.Context = context;
+            dispatcher.Aggregate = aggregate;
+            context.Aggregates.Add(aggregate);
+
+            await context.SaveChangesAsync();
+
+            // The nested save commits the handler's change and dispatches
+            // the event raised with it, the way a command sent from a
+            // mediator handler does.
+            Assert.Equal(2, dispatcher.Events.Count);
+            Assert.Empty(aggregate.DomainEvents);
+        }
+
+        await using var verificationContext = CreateContext(
+            Guid.NewGuid(),
+            Now,
+            new RecordingDomainEventDispatcher(),
+            databaseRoot,
+            databaseName);
+
+        var stored = await verificationContext.Aggregates.SingleAsync();
+        Assert.Equal("renamed", stored.Name);
+    }
+
+    [Fact]
     public async Task SaveChangesAsync_WrapsDispatchFailureAfterCommit()
     {
         var databaseRoot = new InMemoryDatabaseRoot();
@@ -644,6 +684,29 @@ public sealed class AuditableDbContextTests
             }
 
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class CommittingDispatcher : IDomainEventDispatcher
+    {
+        public List<IDomainEvent> Events { get; } = [];
+
+        public DbContext? Context { get; set; }
+
+        public TestAggregate? Aggregate { get; set; }
+
+        public async Task DispatchAsync(
+            IDomainEvent domainEvent,
+            CancellationToken cancellationToken = default)
+        {
+            Events.Add(domainEvent);
+
+            if (Events.Count == 1)
+            {
+                Aggregate!.Rename("renamed");
+                Aggregate.RaiseFollowUpEvent();
+                await Context!.SaveChangesAsync(cancellationToken);
+            }
         }
     }
 
