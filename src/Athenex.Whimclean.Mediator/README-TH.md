@@ -97,7 +97,7 @@ public sealed class OrderPlacedHandler(IEmailSender emailSender)
 
 - source generator ค้นพบ subclass ของ `DomainEventHandler<TEvent>` เหมือน `INotificationHandler` อื่น ๆ และลงทะเบียนให้
 - ระบบ dispatch event หลังจาก commit สำเร็จ เหมือนกับ pipeline ในตัวทุกประการ (ดู [README ของ `Athenex.Whimclean.Infrastructure`](../Athenex.Whimclean.Infrastructure/README-TH.md))
-- event ที่ไม่มี handler ตรงกันจะไม่ทำอะไร (no-op) เพราะ dispatcher กลืน `MissingMessageHandlerException` ของ mediator ไว้
+- event ที่ไม่มี handler ตรงกันจะไม่ทำอะไร (no-op) เพราะ dispatcher ละเว้น `MissingMessageHandlerException` ของ mediator ที่เกิดกับ notification ของตัวเอง ส่วน exception เดียวกันที่เกิดภายใน handler เช่น handler ส่ง message ที่ไม่มีใครรับ จะส่งต่อออกไป
 - ลำดับของ handler และการรวบรวม error เป็นไปตาม notification publisher ที่ตั้งค่าไว้ใน mediator เมื่อใช้ publisher ตัว default handler จะทำงานตามลำดับ และความล้มเหลวแรกจะส่งต่อออกมา
 
 ### ทำไม notification จึงไม่เป็น generic

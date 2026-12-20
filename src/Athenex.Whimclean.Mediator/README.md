@@ -97,7 +97,7 @@ public sealed class OrderPlacedHandler(IEmailSender emailSender)
 
 - The source generator discovers `DomainEventHandler<TEvent>` subclasses like any other `INotificationHandler` and registers them.
 - Events are dispatched after a successful commit, exactly like the built-in pipeline (see the [`Athenex.Whimclean.Infrastructure` README](https://github.com/athene-x/Whimclean/blob/main/src/Athenex.Whimclean.Infrastructure/README.md)).
-- An event with no matching handler is a no-op: the dispatcher swallows the mediator's `MissingMessageHandlerException`.
+- An event with no matching handler is a no-op: the dispatcher ignores the mediator's `MissingMessageHandlerException` for its own notification. The same exception raised inside a handler, for example when the handler sends a message nobody handles, propagates.
 - Handler ordering and error aggregation follow the mediator's configured notification publisher. With the default publisher, handlers run sequentially and the first failure propagates.
 
 ### Why the notification is not generic

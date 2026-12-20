@@ -33,6 +33,8 @@ internal sealed class RecordingPublisher : IPublisher
 
     public Exception? ExceptionToThrow { get; set; }
 
+    public bool ThrowMissingHandlerForNotification { get; set; }
+
     public ValueTask Publish<TNotification>(
         TNotification notification,
         CancellationToken cancellationToken = default)
@@ -41,6 +43,11 @@ internal sealed class RecordingPublisher : IPublisher
         if (ExceptionToThrow is not null)
         {
             throw ExceptionToThrow;
+        }
+
+        if (ThrowMissingHandlerForNotification)
+        {
+            throw new MissingMessageHandlerException(notification);
         }
 
         Published.Add(notification);
@@ -54,6 +61,11 @@ internal sealed class RecordingPublisher : IPublisher
         if (ExceptionToThrow is not null)
         {
             throw ExceptionToThrow;
+        }
+
+        if (ThrowMissingHandlerForNotification)
+        {
+            throw new MissingMessageHandlerException(notification);
         }
 
         Published.Add(notification);

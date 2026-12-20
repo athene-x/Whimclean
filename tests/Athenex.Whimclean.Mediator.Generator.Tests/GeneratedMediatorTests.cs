@@ -43,6 +43,20 @@ public sealed class GeneratedMediatorTests
     }
 
     [Fact]
+    public async Task HandlerSendingAnUnhandledMessage_Propagates()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+        var dispatcher = scope.ServiceProvider
+            .GetRequiredService<IDomainEventDispatcher>();
+
+        var exception = await Assert.ThrowsAsync<MissingMessageHandlerException>(() =>
+            dispatcher.DispatchAsync(new AuditRequested()));
+
+        Assert.IsType<UnhandledQuery>(exception.MediatorMessage);
+    }
+
+    [Fact]
     public async Task Command_CommitsUnitOfWorkThroughGeneratedPipeline()
     {
         using var provider = BuildProvider();
@@ -94,6 +108,13 @@ public sealed record OrderCancelled(Guid OrderId) : DomainEvent;
 
 public sealed record UnhandledEvent : DomainEvent;
 
+public sealed record AuditRequested : DomainEvent;
+
+// Deliberately has no handler.
+#pragma warning disable MSG0005
+public sealed record UnhandledQuery : IQuery<int>;
+#pragma warning restore MSG0005
+
 public sealed class EventSink
 {
     public List<OrderPlaced> Placed { get; } = [];
@@ -121,6 +142,20 @@ public sealed class OrderCancelledHandler(EventSink sink)
         CancellationToken cancellationToken)
     {
         sink.Cancelled.Add(domainEvent);
+        return ValueTask.CompletedTask;
+    }
+}
+
+// Sends a query that has no handler and throws synchronously, before any
+// await, which is the case the dispatcher used to swallow.
+public sealed class AuditRequestedHandler(ISender sender)
+    : DomainEventHandler<AuditRequested>
+{
+    protected override ValueTask HandleAsync(
+        AuditRequested domainEvent,
+        CancellationToken cancellationToken)
+    {
+        _ = sender.Send(new UnhandledQuery(), cancellationToken);
         return ValueTask.CompletedTask;
     }
 }
