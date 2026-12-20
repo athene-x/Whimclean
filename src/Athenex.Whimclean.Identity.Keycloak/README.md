@@ -42,9 +42,9 @@ builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub"
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `Authority` | none | Public realm URL. Must be an absolute URL. |
+| `Authority` | none | Public realm URL. Must be an absolute `http` or `https` URL. |
 | `Audience` | none | Required. Client id tokens must carry in their audience. |
-| `MetadataAddress` | `{Authority}/.well-known/openid-configuration` | Optional. Discovery document address when the API reaches Keycloak through an internal hostname that differs from `Authority`. Must be an absolute URL when set. |
+| `MetadataAddress` | `{Authority}/.well-known/openid-configuration` | Optional. Discovery document address when the API reaches Keycloak through an internal hostname that differs from `Authority`. Must be an absolute `http` or `https` URL when set. |
 | `RequireHttpsMetadata` | `true` | Whether discovery must use HTTPS. |
 | `NameClaimType` | `preferred_username` | Claim used as the principal's name. |
 | `RoleClaimType` | `roles` | Claim used for roles. |
@@ -90,12 +90,12 @@ Options are validated at startup:
 
 | Setting | Rule | Meaning |
 | --- | --- | --- |
-| `BaseUrl` | Must be an absolute URL | Keycloak base URL as the API reaches it. |
+| `BaseUrl` | Must be an absolute `http` or `https` URL | Keycloak base URL as the API reaches it. |
 | `Realm` | Required | Realm whose users are managed. |
 | `ClientId` | Required | Confidential client with the `manage-users` and `view-users` service-account roles. |
 | `ClientSecret` | Required | Secret of `ClientId`. |
 | `PasswordSetupClientId` | Required when `PasswordSetupRedirectUrl` is set | Public client the password-setup email's link signs in through. |
-| `PasswordSetupRedirectUrl` | When set, must be an absolute URL | Where Keycloak sends the user after they set their password. |
+| `PasswordSetupRedirectUrl` | When set, must be an absolute URL: `https://` or an app's own scheme such as `myapp://auth`, not a file path | Where Keycloak sends the user after they set their password. |
 
 ### User operations
 

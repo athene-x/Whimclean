@@ -42,9 +42,9 @@ builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub"
 
 | Setting | ค่าเริ่มต้น | ความหมาย |
 | --- | --- | --- |
-| `Authority` | ไม่มี | URL สาธารณะของ realm ต้องเป็น URL แบบ absolute |
+| `Authority` | ไม่มี | URL สาธารณะของ realm ต้องเป็น URL แบบ absolute ที่ใช้ `http` หรือ `https` |
 | `Audience` | ไม่มี | ต้องระบุ เป็น client id ที่ token ต้องมีใน audience |
-| `MetadataAddress` | `{Authority}/.well-known/openid-configuration` | ไม่บังคับ เป็น address ของ discovery document เมื่อ API เข้าถึง Keycloak ผ่าน hostname ภายในที่ต่างจาก `Authority` ถ้าใส่ค่า ต้องเป็น absolute URL |
+| `MetadataAddress` | `{Authority}/.well-known/openid-configuration` | ไม่บังคับ เป็น address ของ discovery document เมื่อ API เข้าถึง Keycloak ผ่าน hostname ภายในที่ต่างจาก `Authority` ถ้าใส่ค่า ต้องเป็น absolute URL ที่ใช้ `http` หรือ `https` |
 | `RequireHttpsMetadata` | `true` | discovery ต้องใช้ HTTPS หรือไม่ |
 | `NameClaimType` | `preferred_username` | claim ที่ใช้เป็นชื่อของ principal |
 | `RoleClaimType` | `roles` | claim ที่ใช้เป็น role |
@@ -90,12 +90,12 @@ client ต้องมี service-account role `manage-users` และ `view-us
 
 | Setting | กฎ | ความหมาย |
 | --- | --- | --- |
-| `BaseUrl` | ต้องเป็น URL แบบ absolute | base URL ของ Keycloak ตามที่ API เข้าถึง |
+| `BaseUrl` | ต้องเป็น URL แบบ absolute ที่ใช้ `http` หรือ `https` | base URL ของ Keycloak ตามที่ API เข้าถึง |
 | `Realm` | ต้องระบุ | realm ที่จัดการผู้ใช้ |
 | `ClientId` | ต้องระบุ | confidential client ที่มี service-account role `manage-users` และ `view-users` |
 | `ClientSecret` | ต้องระบุ | secret ของ `ClientId` |
 | `PasswordSetupClientId` | ต้องระบุเมื่อตั้งค่า `PasswordSetupRedirectUrl` | public client ที่ลิงก์ในemail ตั้งรหัสผ่านใช้ sign in |
-| `PasswordSetupRedirectUrl` | เมื่อตั้งค่า ต้องเป็น URL แบบ absolute | ที่ที่ Keycloak ส่งผู้ใช้ไปหลังตั้งรหัสผ่านแล้ว |
+| `PasswordSetupRedirectUrl` | เมื่อตั้งค่า ต้องเป็น URL แบบ absolute คือ `https://` หรือ scheme ของแอปเอง เช่น `myapp://auth` และต้องไม่ใช่ file path | ที่ที่ Keycloak ส่งผู้ใช้ไปหลังตั้งรหัสผ่านแล้ว |
 
 ### การจัดการผู้ใช้
 

@@ -51,9 +51,9 @@ public sealed class KeycloakOptions
     /// </returns>
     public string? Validate()
     {
-        if (!Uri.TryCreate(Authority, UriKind.Absolute, out _))
+        if (!IsHttpUrl(Authority))
         {
-            return $"{SectionName}:Authority must be an absolute URL.";
+            return $"{SectionName}:Authority must be an absolute http or https URL.";
         }
 
         if (string.IsNullOrWhiteSpace(Audience))
@@ -61,11 +61,17 @@ public sealed class KeycloakOptions
             return $"{SectionName}:Audience is required.";
         }
 
-        if (MetadataAddress is not null && !Uri.TryCreate(MetadataAddress, UriKind.Absolute, out _))
+        if (MetadataAddress is not null && !IsHttpUrl(MetadataAddress))
         {
-            return $"{SectionName}:MetadataAddress must be an absolute URL.";
+            return $"{SectionName}:MetadataAddress must be an absolute http or https URL.";
         }
 
         return null;
     }
+
+    // "keycloak:8080" (a missing "http://") parses as an absolute URL with
+    // the scheme "keycloak", and "/realms/app" as a file URL on Unix.
+    internal static bool IsHttpUrl(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 }

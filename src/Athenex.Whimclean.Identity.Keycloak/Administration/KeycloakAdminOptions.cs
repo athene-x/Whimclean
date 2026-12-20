@@ -49,9 +49,9 @@ public sealed class KeycloakAdminOptions
     /// </returns>
     public string? Validate()
     {
-        if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out _))
+        if (!KeycloakOptions.IsHttpUrl(BaseUrl))
         {
-            return $"{SectionName}:BaseUrl must be an absolute URL.";
+            return $"{SectionName}:BaseUrl must be an absolute http or https URL.";
         }
 
         if (string.IsNullOrWhiteSpace(Realm))
@@ -71,7 +71,10 @@ public sealed class KeycloakAdminOptions
 
         if (!string.IsNullOrWhiteSpace(PasswordSetupRedirectUrl))
         {
-            if (!Uri.TryCreate(PasswordSetupRedirectUrl, UriKind.Absolute, out _))
+            // An app's own scheme (myapp://auth) is a valid redirect; a file
+            // URL, which a bare path becomes on Unix, is not.
+            if (!Uri.TryCreate(PasswordSetupRedirectUrl, UriKind.Absolute, out var redirectUrl) ||
+                redirectUrl.IsFile)
             {
                 return $"{SectionName}:PasswordSetupRedirectUrl must be an absolute URL.";
             }
