@@ -1,5 +1,6 @@
 using Athenex.Whimclean.Domain.Results;
 using Athenex.Whimclean.Infrastructure.DomainEvents;
+using Microsoft.Extensions.Logging;
 
 namespace Athenex.Whimclean.Auditing.Tests;
 
@@ -179,5 +180,50 @@ public sealed class AuditCommandBehaviorTests
         Assert.Equal(AuditResult.Success, record.Result);
         Assert.Equal(nameof(DomainEventDispatchException), record.ErrorCode);
         Assert.Equal(["name"], record.Fields);
+    }
+
+    [Fact]
+    public async Task Handle_KeepsTheCommandsExceptionWhenTheAuditWriteFailsToo()
+    {
+        var logger = new RecordingLogger<AuditCommandBehavior<RenameThingCommand, Result>>();
+        var behavior = new AuditCommandBehavior<RenameThingCommand, Result>(
+            new ThrowingRecorder(),
+            new AuditChangeCollector(),
+            logger);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => behavior.Handle(
+            new RenameThingCommand(Guid.NewGuid()),
+            (_, _) => throw new InvalidOperationException("boom"),
+            CancellationToken.None).AsTask());
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.IsType<TimeoutException>(entry.Exception);
+        Assert.Contains("Thing.Rename", entry.Message);
+        Assert.Contains(nameof(InvalidOperationException), entry.Message);
+    }
+
+    [Fact]
+    public async Task Handle_KeepsTheCommandsExceptionWithoutALogger()
+    {
+        var behavior = new AuditCommandBehavior<RenameThingCommand, Result>(new ThrowingRecorder());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => behavior.Handle(
+            new RenameThingCommand(Guid.NewGuid()),
+            (_, _) => throw new InvalidOperationException("boom"),
+            CancellationToken.None).AsTask());
+    }
+
+    [Fact]
+    public async Task Handle_ThrowsTheAuditWriteFailureAfterASuccessfulCommand()
+    {
+        var behavior = new AuditCommandBehavior<RenameThingCommand, Result>(
+            new ThrowingRecorder(),
+            new AuditChangeCollector());
+
+        await Assert.ThrowsAsync<TimeoutException>(() => behavior.Handle(
+            new RenameThingCommand(Guid.NewGuid()),
+            (_, _) => ValueTask.FromResult(Result.Success()),
+            CancellationToken.None).AsTask());
     }
 }

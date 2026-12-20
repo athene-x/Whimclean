@@ -6,6 +6,7 @@ using Athenex.Whimclean.Domain.Results;
 using Athenex.Whimclean.Infrastructure.DomainEvents;
 using Athenex.Whimclean.Mediator;
 using Mediator;
+using Microsoft.Extensions.Logging;
 
 namespace Athenex.Whimclean.Auditing.Generator.Tests;
 
@@ -134,4 +135,31 @@ public sealed class RecordingWriter : IAuditLogWriter<Guid, Guid>
         Entries.Add(entry);
         return ValueTask.CompletedTask;
     }
+}
+
+public sealed class ThrowingWriter : IAuditLogWriter<Guid, Guid>
+{
+    public ValueTask WriteAsync(AuditLog<Guid, Guid> entry, CancellationToken cancellationToken = default) =>
+        throw new TimeoutException("The audit store is down.");
+}
+
+public sealed class LogSink
+{
+    public List<(LogLevel Level, Exception? Exception)> Entries { get; } = [];
+}
+
+public sealed class SinkLogger<T>(LogSink sink) : ILogger<T>
+{
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(
+        LogLevel logLevel,
+        EventId eventId,
+        TState state,
+        Exception? exception,
+        Func<TState, Exception?, string> formatter) =>
+        sink.Entries.Add((logLevel, exception));
 }

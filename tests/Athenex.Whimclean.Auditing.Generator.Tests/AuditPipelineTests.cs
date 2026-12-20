@@ -2,6 +2,7 @@ using Athenex.Whimclean.Infrastructure.DomainEvents;
 using Athenex.Whimclean.Mediator;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Athenex.Whimclean.Auditing.Generator.Tests;
@@ -99,6 +100,26 @@ public sealed class AuditPipelineTests
         Assert.Equal(
             $$"""[{"field":"name","oldValue":null,"newValue":"{{WidgetRenamedHandler.FailOnRename}}"}]""",
             entry.Changes);
+    }
+
+    [Fact]
+    public async Task FailingAuditWrite_KeepsTheCommandsExceptionAndIsLogged()
+    {
+        using var provider = BuildProvider(auditingFirst: true, services =>
+        {
+            services.AddSingleton<IAuditLogWriter<Guid, Guid>, ThrowingWriter>();
+            services.AddSingleton<LogSink>();
+            services.AddSingleton(typeof(ILogger<>), typeof(SinkLogger<>));
+        });
+        using var scope = provider.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            sender.Send(new RenameWidget("renamed", FailCommit: true)).AsTask());
+
+        var entry = Assert.Single(provider.GetRequiredService<LogSink>().Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.IsType<TimeoutException>(entry.Exception);
     }
 
     internal static ServiceProvider BuildProvider(bool auditingFirst, Action<IServiceCollection>? configure = null)

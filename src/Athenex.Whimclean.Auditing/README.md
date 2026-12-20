@@ -14,7 +14,7 @@ dotnet add package Athenex.Whimclean.Auditing.AspNetCore            # in the API
 dotnet add package Athenex.Whimclean.Auditing.EntityFrameworkCore   # EF Core storage
 ```
 
-The package depends on `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain`, `Athenex.Whimclean.Infrastructure` and `Mediator.Abstractions`. The application supplies the Mediator source generator, as it does for `Athenex.Whimclean.Mediator`.
+The package depends on `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain`, `Athenex.Whimclean.Infrastructure`, `Mediator.Abstractions` and `Microsoft.Extensions.Logging.Abstractions`. The application supplies the Mediator source generator, as it does for `Athenex.Whimclean.Mediator`.
 
 ## Register
 
@@ -171,6 +171,8 @@ Give the text columns the `AuditLog<,>.Maximum…Length` sizes. The entity trims
 - An exception from the handler is recorded and then rethrown.
 - A `DomainEventDispatchException` means the save committed and only an event handler failed afterwards. It is recorded as `Success` with the collected changes and `DomainEventDispatchException` as the error code, then rethrown. The response is lost, so a creating command's `EntityId` stays empty unless the descriptor names it.
 - That classification relies on the save being the commit. If the application wraps the save in a database transaction of its own and rolls it back after the exception, the entry still says `Success`.
+- If the command throws and the audit write fails too, the command's own exception is rethrown, so the caller still maps it to the right response. The write failure is logged as an error through `ILogger<AuditCommandBehavior<TMessage, TResponse>>`. Without logging registered it is dropped.
+- If the command succeeds and the audit write fails, the write failure is thrown and the request fails, although the data is already committed. The audit log is treated as required: a change must not go unrecorded without the caller knowing. Catch it at the endpoint if a missing entry is acceptable.
 - Outside an HTTP request the `NullAuditRequestContext` stays in place. An entry whose caller is unknown is attributed to `system`.
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

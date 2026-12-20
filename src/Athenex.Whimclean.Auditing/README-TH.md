@@ -14,7 +14,7 @@ dotnet add package Athenex.Whimclean.Auditing.AspNetCore            # in the API
 dotnet add package Athenex.Whimclean.Auditing.EntityFrameworkCore   # EF Core storage
 ```
 
-แพ็กเกจนี้ขึ้นกับ `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain`, `Athenex.Whimclean.Infrastructure` และ `Mediator.Abstractions` แอปพลิเคชันเป็นผู้จัดหา Mediator source generator เช่นเดียวกับที่ทำสำหรับ `Athenex.Whimclean.Mediator`
+แพ็กเกจนี้ขึ้นกับ `Athenex.Whimclean.Application`, `Athenex.Whimclean.Domain`, `Athenex.Whimclean.Infrastructure`, `Mediator.Abstractions` และ `Microsoft.Extensions.Logging.Abstractions` แอปพลิเคชันเป็นผู้จัดหา Mediator source generator เช่นเดียวกับที่ทำสำหรับ `Athenex.Whimclean.Mediator`
 
 ## ลงทะเบียน
 
@@ -171,6 +171,8 @@ map `Changes` และ `Metadata` เป็น JSON column โดย `AuditJson
 - ระบบบันทึก exception จาก handler แล้ว throw ต่อ
 - `DomainEventDispatchException` หมายถึงการบันทึกข้อมูล commit แล้ว และมีเพียง event handler ที่ล้มเหลวหลังจากนั้น ระบบบันทึกเป็น `Success` พร้อมการเปลี่ยนแปลงที่เก็บได้ และใส่ error code เป็น `DomainEventDispatchException` แล้ว throw ต่อ ระบบไม่ได้รับ response กลับมา `EntityId` ของ command ที่สร้าง entity จึงว่าง เว้นแต่ descriptor ระบุไว้
 - การจัดประเภทนี้ถือว่าการบันทึกข้อมูลคือการ commit ถ้าแอปครอบการบันทึกด้วย database transaction ของตัวเองแล้ว roll back หลัง exception รายการก็ยังเป็น `Success`
+- ถ้า command throw และการเขียน audit ล้มเหลวด้วย ระบบ throw exception เดิมของ command ต่อ ผู้เรียกจึงยังแปลงเป็น response ที่ถูกต้องได้ ส่วนความล้มเหลวของการเขียน audit ระบบ log เป็น error ผ่าน `ILogger<AuditCommandBehavior<TMessage, TResponse>>` ถ้าไม่ได้ลงทะเบียน logging ไว้ ความล้มเหลวนี้จะหายไป
+- ถ้า command สำเร็จแต่การเขียน audit ล้มเหลว ระบบ throw ความล้มเหลวของการเขียน และ request ล้ม แม้ข้อมูลจะ commit ไปแล้ว ระบบถือว่า audit log เป็นสิ่งที่ต้องมี การเปลี่ยนแปลงต้องไม่หายไปจาก log โดยที่ผู้เรียกไม่รู้ ถ้ายอมให้ขาดรายการได้ ให้ catch ที่ endpoint เอง
 - นอก HTTP request `NullAuditRequestContext` ยังคงอยู่ รายการที่ไม่รู้ผู้เรียกจะระบุผู้กระทำเป็น `system`
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean

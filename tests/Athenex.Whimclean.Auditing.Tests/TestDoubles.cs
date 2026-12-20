@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Athenex.Whimclean.Application.Context;
 using Athenex.Whimclean.Domain.Results;
 using Mediator;
+using Microsoft.Extensions.Logging;
 
 namespace Athenex.Whimclean.Auditing.Tests;
 
@@ -111,4 +112,33 @@ internal sealed class OpenBehavior<TMessage, TResponse> : IPipelineBehavior<TMes
         TMessage message,
         MessageHandlerDelegate<TMessage, TResponse> next,
         CancellationToken cancellationToken) => next(message, cancellationToken);
+}
+
+internal sealed class ThrowingRecorder : IAuditLogRecorder
+{
+    public ValueTask RecordAsync(
+        AuditDescriptor descriptor,
+        AuditResult result,
+        string? errorCode,
+        string? createdId,
+        CancellationToken cancellationToken = default) =>
+        throw new TimeoutException("The audit store is down.");
+}
+
+internal sealed class RecordingLogger<T> : ILogger<T>
+{
+    public List<(LogLevel Level, Exception? Exception, string Message)> Entries { get; } = [];
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(
+        LogLevel logLevel,
+        EventId eventId,
+        TState state,
+        Exception? exception,
+        Func<TState, Exception?, string> formatter) =>
+        Entries.Add((logLevel, exception, formatter(state, exception)));
 }
