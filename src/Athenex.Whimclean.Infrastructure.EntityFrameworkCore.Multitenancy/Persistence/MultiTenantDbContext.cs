@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Athenex.Whimclean.Application.Context;
 using Athenex.Whimclean.Infrastructure.Auditing;
@@ -18,7 +19,10 @@ namespace Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Multitenancy.Pers
 /// tenant is established AND matches the row — with no tenant the filter
 /// fails closed and returns nothing. Writes: any change to an
 /// <see cref="IMultiTenant{TTenantId}" /> entity requires a current tenant
-/// and a matching <c>TenantId</c>.
+/// and a matching <c>TenantId</c>, and <c>TenantId</c> is a concurrency
+/// token, so an update or delete only reaches a stored row of the tenant
+/// the entity was loaded or attached with. A tenant identifier equal to
+/// <c>default</c> counts as no tenant.
 /// </summary>
 /// <typeparam name="TUserId">
 /// Identifier type reported by <see cref="ICurrentUser{TUserId}" />.
@@ -60,13 +64,14 @@ public abstract class MultiTenantDbContext<TUserId, TActor, TTenantId>(
     where TTenantId : notnull
 {
     /// <summary>
-    /// Whether a current tenant is established. Public only so the
-    /// compiled tenant query filter can reference it — not intended as a
-    /// consumer API.
+    /// Whether a current tenant is established; a tenant identifier equal
+    /// to <c>default</c> does not count. Public only so the compiled
+    /// tenant query filter can reference it — not intended as a consumer
+    /// API.
     /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public bool HasCurrentTenant =>
-        currentTenant.TryGetTenantId(out _);
+        TryGetCurrentTenantId(out _);
 
     /// <summary>
     /// The established tenant's identifier, or <c>default</c> when none
@@ -76,19 +81,27 @@ public abstract class MultiTenantDbContext<TUserId, TActor, TTenantId>(
     /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public TTenantId CurrentTenantId =>
-        currentTenant.TryGetTenantId(out var tenantId)
+        TryGetCurrentTenantId(out var tenantId)
             ? tenantId
             : default!;
 
     /// <summary>
     /// Sealed: installs the named tenant query filter
     /// (<see cref="QueryFilterNames.Tenant" />) on root
-    /// <see cref="IMultiTenant{TTenantId}" /> entity types.
+    /// <see cref="IMultiTenant{TTenantId}" /> entity types and makes their
+    /// <c>TenantId</c> a concurrency token. Owned types get neither: they
+    /// share their owner's filter and row.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// An entity type implements <see cref="IMultiTenant{TTenantId}" />
+    /// but the root of its inheritance hierarchy does not (a query filter
+    /// can only be installed on the root), or its <c>TenantId</c> is not
+    /// mapped.
+    /// </exception>
     protected sealed override void ConfigureAdditionalInfrastructureModel(
         ModelBuilder modelBuilder)
     {
-        ApplyTenantQueryFilters(modelBuilder);
+        ApplyTenantModel(modelBuilder);
     }
 
     /// <summary>
@@ -104,12 +117,14 @@ public abstract class MultiTenantDbContext<TUserId, TActor, TTenantId>(
     /// </summary>
     /// <remarks>
     /// The check reads the values held by the change tracker, not the
-    /// stored row: an entity attached with a forged <c>TenantId</c> is
-    /// judged by the value it was attached with.
+    /// stored row. An entity attached with a forged <c>TenantId</c> passes
+    /// it, but because <c>TenantId</c> is a concurrency token its update
+    /// or delete matches no stored row and the save fails with
+    /// <see cref="Athenex.Whimclean.Application.Persistence.PersistenceConcurrencyException" />.
     /// </remarks>
     /// <exception cref="CurrentTenantRequiredException">
     /// Tenant-owned changes are pending but no current tenant is
-    /// established.
+    /// established, or its identifier equals <c>default</c>.
     /// </exception>
     /// <exception cref="TenantAccessViolationException">
     /// A changed entity's <c>TenantId</c>, original or current, differs
@@ -130,7 +145,7 @@ public abstract class MultiTenantDbContext<TUserId, TActor, TTenantId>(
             return;
         }
 
-        if (!currentTenant.TryGetTenantId(out var tenantId))
+        if (!TryGetCurrentTenantId(out var tenantId))
         {
             throw new CurrentTenantRequiredException();
         }
@@ -162,7 +177,21 @@ public abstract class MultiTenantDbContext<TUserId, TActor, TTenantId>(
              comparer.Equals(originalTenantId, tenantId));
     }
 
-    private void ApplyTenantQueryFilters(ModelBuilder modelBuilder)
+    // A default identifier is never a real tenant: treating it as one
+    // would expose every row whose TenantId was left unset.
+    private bool TryGetCurrentTenantId([MaybeNullWhen(false)] out TTenantId tenantId)
+    {
+        if (currentTenant.TryGetTenantId(out tenantId) &&
+            !EqualityComparer<TTenantId>.Default.Equals(tenantId, default!))
+        {
+            return true;
+        }
+
+        tenantId = default!;
+        return false;
+    }
+
+    private void ApplyTenantModel(ModelBuilder modelBuilder)
     {
         var multiTenantType = typeof(IMultiTenant<TTenantId>);
 
@@ -171,12 +200,37 @@ public abstract class MultiTenantDbContext<TUserId, TActor, TTenantId>(
             // Owned types cannot carry query filters; configuring one via
             // modelBuilder.Entity would also detach it from its owner.
             if (entityType.IsOwned() ||
-                !multiTenantType.IsAssignableFrom(entityType.ClrType) ||
-                (entityType.BaseType is not null &&
-                 multiTenantType.IsAssignableFrom(entityType.BaseType.ClrType)))
+                !multiTenantType.IsAssignableFrom(entityType.ClrType))
             {
                 continue;
             }
+
+            if (entityType.BaseType is not null)
+            {
+                if (multiTenantType.IsAssignableFrom(entityType.GetRootType().ClrType))
+                {
+                    continue;
+                }
+
+                throw new InvalidOperationException(
+                    $"The entity type '{entityType.DisplayName()}' implements " +
+                    $"IMultiTenant<{typeof(TTenantId).Name}> but the root of its " +
+                    $"hierarchy, '{entityType.GetRootType().DisplayName()}', does " +
+                    "not. Implement it on the root entity type, which is the only " +
+                    "one that can carry the tenant query filter.");
+            }
+
+            // An update or delete then also matches on the TenantId the
+            // entity was loaded or attached with, so a forged TenantId
+            // reaches no row of another tenant.
+            var tenantIdProperty = entityType.FindProperty(
+                nameof(IMultiTenant<TTenantId>.TenantId)) ??
+                throw new InvalidOperationException(
+                    $"The entity type '{entityType.DisplayName()}' implements " +
+                    $"IMultiTenant<{typeof(TTenantId).Name}> but has no mapped " +
+                    "TenantId property. Map TenantId as a property of the entity " +
+                    "type.");
+            tenantIdProperty.IsConcurrencyToken = true;
 
             var parameter = Expression.Parameter(entityType.ClrType, "entity");
             var tenantId = Expression.Property(

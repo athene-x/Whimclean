@@ -1,4 +1,5 @@
 using Athenex.Whimclean.Application.Context;
+using Athenex.Whimclean.Application.Persistence;
 using Athenex.Whimclean.Domain.Entities;
 using Athenex.Whimclean.Domain.Events;
 using Athenex.Whimclean.Infrastructure.Auditing;
@@ -6,6 +7,7 @@ using Athenex.Whimclean.Infrastructure.DomainEvents;
 using Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Multitenancy.Persistence;
 using Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Persistence;
 using Athenex.Whimclean.Multitenancy;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -430,6 +432,121 @@ public sealed class MultiTenantDbContextTests
         Assert.Null(owned.FindDeclaredQueryFilter(QueryFilterNames.Tenant));
     }
 
+    [Fact]
+    public async Task SaveChangesAsync_RejectsDeletingAStubWithAForgedTenantId()
+    {
+        using var connection = await OpenSqliteAsync();
+        var (tenantOneId, recordId, _) = await SeedSqliteAsync(connection);
+
+        await using (var context = CreateSqliteContext(connection, Guid.NewGuid()))
+        {
+            // The forged TenantId passes the write check, but the DELETE
+            // also matches on it and so reaches no row.
+            context.Records.Remove(
+                new PlainRecord(recordId, context.CurrentTenantId));
+
+            await Assert.ThrowsAsync<PersistenceConcurrencyException>(
+                () => context.SaveChangesAsync());
+        }
+
+        await using var verification = CreateSqliteContext(connection, tenantOneId);
+        Assert.Single(await verification.Records.ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_RejectsSoftDeletingAStubWithAForgedTenantId()
+    {
+        using var connection = await OpenSqliteAsync();
+        var (tenantOneId, _, aggregateId) = await SeedSqliteAsync(connection);
+
+        await using (var context = CreateSqliteContext(connection, Guid.NewGuid()))
+        {
+            context.Aggregates.Remove(
+                new TenantAggregate(aggregateId, context.CurrentTenantId));
+
+            await Assert.ThrowsAsync<PersistenceConcurrencyException>(
+                () => context.SaveChangesAsync());
+        }
+
+        await using var verification = CreateSqliteContext(connection, tenantOneId);
+        Assert.Single(await verification.Aggregates.ToArrayAsync());
+    }
+
+    [Fact]
+    public void Model_MakesTenantIdAConcurrencyTokenOnRootTypesOnly()
+    {
+        using var context = CreateContext(new InMemoryDatabaseRoot(), Guid.NewGuid());
+
+        Assert.True(TenantIdProperty(context, typeof(TenantAggregate)).IsConcurrencyToken);
+        Assert.True(TenantIdProperty(context, typeof(PlainRecord)).IsConcurrencyToken);
+        Assert.False(TenantIdProperty(context, typeof(TenantNote)).IsConcurrencyToken);
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_WithDefaultTenantId_RejectsWrite()
+    {
+        await using var context = CreateContext(
+            new InMemoryDatabaseRoot(),
+            Guid.Empty);
+
+        context.Records.Add(new PlainRecord(Guid.NewGuid(), Guid.Empty));
+
+        Assert.False(context.HasCurrentTenant);
+        await Assert.ThrowsAsync<CurrentTenantRequiredException>(
+            () => context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public void Model_RejectsMultiTenantDerivedTypeOfANonTenantRoot()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+        {
+            using var context = new DerivedTenantDbContext();
+            return context.Model;
+        });
+
+        Assert.Contains("root", exception.Message);
+        Assert.Contains(nameof(TenantDog), exception.Message);
+    }
+
+    private static Microsoft.EntityFrameworkCore.Metadata.IProperty TenantIdProperty(
+        DbContext context,
+        Type entityType) =>
+        context.Model.FindEntityType(entityType)!
+            .FindProperty(nameof(IMultiTenant<Guid>.TenantId))!;
+
+    private static async Task<SqliteConnection> OpenSqliteAsync()
+    {
+        var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        return connection;
+    }
+
+    private static async Task<(Guid TenantOneId, Guid RecordId, Guid AggregateId)>
+        SeedSqliteAsync(SqliteConnection connection)
+    {
+        var tenantOneId = Guid.NewGuid();
+        var record = new PlainRecord(Guid.NewGuid(), tenantOneId);
+        var aggregate = new TenantAggregate(Guid.NewGuid(), tenantOneId);
+
+        await using var seedContext = CreateSqliteContext(connection, tenantOneId);
+        await seedContext.Database.EnsureCreatedAsync();
+        seedContext.Records.Add(record);
+        seedContext.Aggregates.Add(aggregate);
+        await seedContext.SaveChangesAsync();
+
+        return (tenantOneId, record.Id, aggregate.Id);
+    }
+
+    private static TestMultiTenantDbContext CreateSqliteContext(
+        SqliteConnection connection,
+        Guid tenantId) =>
+        CreateContext(
+            new DbContextOptionsBuilder<TestMultiTenantDbContext>()
+                .UseSqlite(connection)
+                .Options,
+            new FixedCurrentTenant(tenantId));
+
     private static async Task<(InMemoryDatabaseRoot Root, Guid TenantOneId, Guid TenantTwoId)>
         SeedTenantOneAsync()
     {
@@ -451,12 +568,17 @@ public sealed class MultiTenantDbContextTests
 
     private static TestMultiTenantDbContext CreateContext(
         InMemoryDatabaseRoot databaseRoot,
+        ICurrentTenant<Guid> currentTenant) =>
+        CreateContext(
+            new DbContextOptionsBuilder<TestMultiTenantDbContext>()
+                .UseInMemoryDatabase("multi-tenant-tests", databaseRoot)
+                .Options,
+            currentTenant);
+
+    private static TestMultiTenantDbContext CreateContext(
+        DbContextOptions<TestMultiTenantDbContext> options,
         ICurrentTenant<Guid> currentTenant)
     {
-        var options = new DbContextOptionsBuilder<TestMultiTenantDbContext>()
-            .UseInMemoryDatabase("multi-tenant-tests", databaseRoot)
-            .Options;
-
         return new TestMultiTenantDbContext(
             options,
             TimeProvider.System,
@@ -509,6 +631,34 @@ public sealed class MultiTenantDbContextTests
                 .HasForeignKey(child => child.ParentId)
                 .OnDelete(DeleteBehavior.Cascade);
         }
+    }
+
+    private sealed class DerivedTenantDbContext()
+        : MultiTenantDbContext<Guid, Guid?, Guid>(
+            new DbContextOptionsBuilder<DerivedTenantDbContext>()
+                .UseInMemoryDatabase("derived-tenant-tests")
+                .Options,
+            TimeProvider.System,
+            new FixedCurrentUser(Guid.NewGuid()),
+            new NullableAuditActorResolver<Guid>(),
+            new NoOpDomainEventDispatcher(),
+            new FixedCurrentTenant(Guid.NewGuid()))
+    {
+        protected override void ConfigureModel(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Animal>();
+            modelBuilder.Entity<TenantDog>();
+        }
+    }
+
+    private class Animal
+    {
+        public Guid Id { get; init; }
+    }
+
+    private sealed class TenantDog : Animal, IMultiTenant<Guid>
+    {
+        public Guid TenantId { get; init; }
     }
 
     private sealed class TenantAggregate : AggregateRoot<Guid>,

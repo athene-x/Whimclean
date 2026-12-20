@@ -87,6 +87,8 @@ services.AddEntityFrameworkCoreUnitOfWork<ApplicationDbContext>((_, options) =>
 **การอ่าน**
 
 - entity type ระดับ root ที่เป็น `IMultiTenant<TTenantId>` ได้ query filter ชื่อ `TenantFilter` (`QueryFilterNames.Tenant`) ระบบข้าม owned type
+- ให้ implement `IMultiTenant<TTenantId>` บน root ของ inheritance hierarchy ถ้า derived type implement แต่ root ไม่ได้ implement การสร้าง model จะล้มเหลว
+- tenant id ปัจจุบันที่เท่ากับ `default` (`Guid.Empty`, `0`, `null`) ถือว่าไม่มี tenant การอ่านไม่คืนอะไรเลย และการเขียน throw `CurrentTenantRequiredException`
 - query ไม่คืน record ที่ tenant เป็นเจ้าของเลย เมื่อไม่มี tenant ปัจจุบันที่ได้รับอนุญาต filter ต้องการ tenant ที่กำหนดแล้วและ `TenantId` ที่ตรงกัน จึงเป็นแบบ fail closed
 
 **การเขียน**
@@ -97,7 +99,8 @@ services.AddEntityFrameworkCoreUnitOfWork<ApplicationDbContext>((_, options) =>
 - record ที่แก้ไขหรือลบต้องตรงกับ tenant ปัจจุบันทั้งสองค่า คือ `TenantId` ตอนที่โหลดหรือ attach เข้ามา และ `TenantId` ปัจจุบัน record ที่ถูกย้ายเข้าหรือออกจาก tenant ปัจจุบันจึงไม่ผ่าน แม้จะสั่งลบต่อก็ตาม
 - การย้าย record ไปยัง tenant อื่นไม่ใช่การเขียนที่ถูกต้องในทุกกรณี
 - การอัปเดตแบบ disconnected (`Update(entity)`) ผ่านเมื่อทั้งสองค่าตรงกับ tenant ปัจจุบัน
-- การตรวจอ่านค่าที่ change tracker ถืออยู่ ไม่ได้อ่านแถวในฐานข้อมูล
+- การตรวจอ่านค่าที่ change tracker ถืออยู่ ไม่ได้อ่านแถวในฐานข้อมูล `TenantId` จึงเป็น concurrency token ด้วย การ update หรือ delete จะจับคู่แถวในฐานข้อมูลด้วย `TenantId` ตอนที่โหลดหรือ attach entity เข้ามา entity ที่ attach ด้วย `TenantId` ปลอมจะไม่โดนแถวใดเลย และการบันทึก throw `PersistenceConcurrencyException`
+- concurrency token ไม่เปลี่ยน column จึงไม่ต้องมี migration operation แต่ model snapshot อาจเปลี่ยนใน migration ถัดไป
 - context ตรวจ `TenantId` แต่ไม่กำหนดหรือเขียนทับค่านี้เลย
 
 **พฤติกรรมที่สืบทอด**

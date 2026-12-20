@@ -87,6 +87,8 @@ Register an `ICurrentTenant<Guid>` implementation:
 **Reads**
 
 - Root `IMultiTenant<TTenantId>` entity types receive the named `TenantFilter` (`QueryFilterNames.Tenant`). Owned types are skipped.
+- Implement `IMultiTenant<TTenantId>` on the root of an inheritance hierarchy. A derived type whose root does not implement it fails when the model is built.
+- A current tenant identifier equal to `default` (`Guid.Empty`, `0`, `null`) counts as no tenant: reads return nothing and writes throw `CurrentTenantRequiredException`.
 - Queries return no tenant-owned records when there is no authorized current tenant. The filter requires an established tenant and a matching `TenantId`, so it fails closed.
 
 **Writes**
@@ -97,7 +99,8 @@ Register an `ICurrentTenant<Guid>` implementation:
 - A modified or deleted record must match the current tenant twice: by the `TenantId` it was loaded or attached with, and by its current `TenantId`. A record moved into or out of the current tenant fails, even when it is then deleted.
 - Tenant reassignment is never a valid write.
 - A disconnected update (`Update(entity)`) passes when both values match the current tenant.
-- The check reads the values the change tracker holds, not the stored row.
+- The check reads the values the change tracker holds, not the stored row. `TenantId` is therefore also a concurrency token: an update or delete matches the stored row on the `TenantId` the entity was loaded or attached with. An entity attached with a forged `TenantId` reaches no row, and the save throws `PersistenceConcurrencyException`.
+- The concurrency token changes no column, so it needs no migration operation. The model snapshot may change with your next migration.
 - The context validates but never assigns or rewrites `TenantId`.
 
 **Inherited behavior**

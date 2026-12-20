@@ -168,6 +168,8 @@ What the context enforces:
 
 - `IMultiTenant<Guid>` entities receive the fail-closed named `TenantFilter`: with no current tenant, queries return nothing.
 - Every added, modified, or deleted tenant-owned row must belong to the current tenant, and a modified `TenantId` is rejected outright (`TenantAccessViolationException`) — a row can never be reassigned between tenants, not even *into* the current one.
+- `TenantId` is a concurrency token, so an update or delete of an entity attached with a forged `TenantId` reaches no row (`PersistenceConcurrencyException`).
+- A current tenant id equal to `default` counts as no tenant.
 - Administrative queries can disable one filter at a time without dropping the other:
 
 ```csharp

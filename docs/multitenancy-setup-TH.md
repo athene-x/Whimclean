@@ -160,6 +160,8 @@ builder.Services.AddPostgreSqlUnitOfWork<ApplicationDbContext>(connectionString)
 
 - entity `IMultiTenant<Guid>` ได้รับ query filter ชื่อ `TenantFilter` แบบ fail-closed: เมื่อไม่มี current tenant query จะไม่คืนอะไรเลย
 - ทุกแถวที่ tenant เป็นเจ้าของซึ่งถูกเพิ่ม แก้ไข หรือลบ ต้องเป็นของ current tenant และ `TenantId` ที่ถูกแก้ไขจะถูกปฏิเสธทันที (`TenantAccessViolationException`) — แถวไม่สามารถถูกย้ายระหว่าง tenant ได้ แม้แต่ย้าย *เข้า* tenant ปัจจุบันก็ตาม
+- `TenantId` เป็น concurrency token การ update หรือ delete entity ที่ attach ด้วย `TenantId` ปลอมจึงไม่โดนแถวใดเลย (`PersistenceConcurrencyException`)
+- tenant id ปัจจุบันที่เท่ากับ `default` ถือว่าไม่มี tenant
 - query สำหรับงานดูแลระบบสามารถปิด filter ทีละตัวได้โดยไม่ทิ้งอีกตัว:
 
 ```csharp
