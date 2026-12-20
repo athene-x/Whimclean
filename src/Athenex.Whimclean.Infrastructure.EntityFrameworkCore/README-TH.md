@@ -64,6 +64,12 @@ type parameter มีดังนี้:
 2. จากนั้น context เพิ่ม property ของ audit stamp และ soft delete พร้อม query filter ของ soft delete
 3. เรียก `ConfigureAdditionalInfrastructureModel` เป็นลำดับสุดท้าย จุดนี้คือ hook ที่ context ของ multitenancy ใช้
 
+constructor ของ base ตั้ง `ChangeTracker.CascadeDeleteTiming` (ดู [soft delete](#soft-delete)) ทำให้ EF Core ตั้งค่า context และสร้าง model ระหว่างที่ context กำลังถูกสร้าง:
+
+- `OnConfiguring` และ `ConfigureModel` ทำงานไปแล้วก่อนที่ body ของ constructor ของคุณจะทำงาน อย่าอ่าน field ที่กำหนดค่าใน constructor body จากสองจุดนี้
+- ส่งค่าเหล่านั้นผ่าน `DbContextOptions` (method ลงทะเบียนด้านล่างทำให้แล้ว) หรือเป็นพารามิเตอร์ของ primary constructor แบบตัวอย่างข้างบน ทั้งสองทางมีค่าพร้อมทันเวลา
+- error ใน model จะเกิดตอนสร้าง context ไม่ใช่ตอน query ครั้งแรก
+
 override `ValidateApplicationWrites` เพื่อตรวจการเปลี่ยนแปลงที่ track อยู่ ก่อนการประทับ audit stamp ถ้าต้องการยกเลิกการ commit ให้ throw
 
 ## ลงทะเบียนกับ EF Core provider ใดก็ได้

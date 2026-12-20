@@ -59,6 +59,16 @@ public abstract class AuditableDbContext<TUserId, TActor>
     /// and <see cref="ValidateApplicationWrites" />, which therefore see
     /// the cascaded deletes.
     /// </summary>
+    /// <remarks>
+    /// Setting the cascade timing makes EF Core configure the context and
+    /// build its model inside this constructor, before the body of a
+    /// derived constructor runs. <c>OnConfiguring</c> and
+    /// <see cref="ConfigureModel" /> must therefore not read fields that a
+    /// derived constructor body assigns: pass such values through
+    /// <see cref="DbContextOptions" /> or as primary constructor
+    /// parameters, which are captured before this constructor runs. An
+    /// error in the model surfaces when the context is constructed.
+    /// </remarks>
     /// <param name="options">EF Core options for the concrete context.</param>
     /// <param name="timeProvider">
     /// Clock supplying the UTC audit timestamps.

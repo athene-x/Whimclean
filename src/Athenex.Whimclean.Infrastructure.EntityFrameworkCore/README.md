@@ -64,6 +64,12 @@ The type parameters:
 2. The context then adds the audit-stamp and soft-delete properties with the soft-delete query filters.
 3. `ConfigureAdditionalInfrastructureModel` runs last. It is the hook the multitenancy context uses.
 
+The base constructor sets `ChangeTracker.CascadeDeleteTiming` (see [Soft delete](#soft-delete)), which makes EF Core configure the context and build the model while the context is being constructed:
+
+- Before the body of your constructor runs, `OnConfiguring` and `ConfigureModel` have already run. Do not read fields assigned in a constructor body there.
+- Pass such values through `DbContextOptions` (the registration methods below do this) or as primary constructor parameters, as in the example above. Both are available in time.
+- An error in the model surfaces when the context is constructed, not at the first query.
+
 Override `ValidateApplicationWrites` to inspect tracked changes before audit stamping. Throw to abort the commit.
 
 ## Register with any EF Core provider
