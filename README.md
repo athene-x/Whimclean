@@ -528,7 +528,7 @@ services.AddScoped<IDomainEventDispatcher, MediatorDomainEventDispatcher>();
 services.AddPostgreSqlUnitOfWork<ApplicationDbContext>(connectionString);
 ```
 
-`NullableAuditActorResolver<TUserId>` converts a non-null value-type user id such as `Guid` into a nullable actor value such as `Guid?`; `IdentityAuditActorResolver<TActor>` applies when the user id and the stored actor share one non-null type. The shortcuts `AddNullableAuditActorResolver<Guid>()`, `AddIdentityAuditActorResolver<Guid>()`, `AddDomainEventDispatcher()` and `AddMediatorDomainEventDispatcher()` register the same services with `TryAdd` semantics.
+`NullableAuditActorResolver<TUserId>` converts a non-null value-type user id such as `Guid` into a nullable actor value such as `Guid?`; `IdentityAuditActorResolver<TActor>` applies when the user id and the stored actor share one non-null type. The shortcuts `AddNullableAuditActorResolver<Guid>()`, `AddIdentityAuditActorResolver<Guid>()` and `AddDomainEventDispatcher()` register the same services with `TryAdd` semantics. `AddMediatorDomainEventDispatcher()` also replaces the default dispatcher if `AddDomainEventDispatcher()` registered it first.
 
 Npgsql options stay at the provider edge:
 

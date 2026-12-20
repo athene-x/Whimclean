@@ -16,14 +16,31 @@ public static class DependencyInjection
     /// Registers <see cref="MediatorDomainEventDispatcher" /> as the
     /// scoped <see cref="IDomainEventDispatcher" />, so domain events are
     /// delivered as <see cref="DomainEventNotification" />
-    /// notifications. Uses TryAdd semantics: an already-registered
-    /// dispatcher is left in place, so call this before any registration
-    /// of the default dispatcher.
+    /// notifications. A registration of the default
+    /// <see cref="ServiceProviderDomainEventDispatcher" /> is replaced,
+    /// whichever was called first, because the default dispatcher would
+    /// never reach the mediator handlers. Any other dispatcher already
+    /// registered is left in place.
     /// </summary>
     /// <returns>The same collection, for chaining.</returns>
     public static IServiceCollection AddMediatorDomainEventDispatcher(
         this IServiceCollection services)
     {
+        ArgumentNullException.ThrowIfNull(services);
+
+        var defaultDispatchers = services
+            .Where(descriptor =>
+                descriptor.ServiceType == typeof(IDomainEventDispatcher) &&
+                !descriptor.IsKeyedService &&
+                descriptor.ImplementationType ==
+                    typeof(ServiceProviderDomainEventDispatcher))
+            .ToList();
+
+        foreach (var descriptor in defaultDispatchers)
+        {
+            services.Remove(descriptor);
+        }
+
         services.TryAddScoped<
             IDomainEventDispatcher,
             MediatorDomainEventDispatcher>();

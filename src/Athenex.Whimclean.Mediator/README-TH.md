@@ -29,14 +29,11 @@ builder.Services.AddMediator(options =>
 });
 
 builder.Services
-    .AddMediatorDomainEventDispatcher() // before any default-dispatcher registration
+    .AddMediatorDomainEventDispatcher()
     .AddUnitOfWorkBehavior();
-
-// e.g. AddPostgreSqlUnitOfWork<AppDbContext>(...) afterwards; its
-// TryAdd of the default dispatcher then yields to the mediator one.
 ```
 
-- `AddMediatorDomainEventDispatcher` ลงทะเบียน `MediatorDomainEventDispatcher` เป็น `IDomainEventDispatcher` แบบ scoped ด้วย TryAdd ดังนั้นให้เรียก **ก่อน** สิ่งที่ลงทะเบียน `ServiceProviderDomainEventDispatcher` ตัว default (โดยทั่วไปคือการลงทะเบียน unit of work)
+- `AddMediatorDomainEventDispatcher` ลงทะเบียน `MediatorDomainEventDispatcher` เป็น `IDomainEventDispatcher` แบบ scoped โดยแทนที่การลงทะเบียน `ServiceProviderDomainEventDispatcher` ตัว default และการเรียก `AddDomainEventDispatcher` ทีหลังก็จะคงตัวนี้ไว้ ลำดับการเรียกสองคำสั่งนี้จึงไม่มีผล ส่วน dispatcher ที่คุณเขียนเองและลงทะเบียนไว้แล้วจะถูกคงไว้
 - `AddUnitOfWorkBehavior` เพิ่ม open generic `UnitOfWorkBehavior<,>` เป็น `IPipelineBehavior<,>` แบบ scoped ด้วย TryAddEnumerable ดังนั้นเรียกสองครั้งก็ลงทะเบียน behavior เพียงครั้งเดียว
 
 ## command เป็นผู้ commit unit of work

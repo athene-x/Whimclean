@@ -29,14 +29,11 @@ builder.Services.AddMediator(options =>
 });
 
 builder.Services
-    .AddMediatorDomainEventDispatcher() // before any default-dispatcher registration
+    .AddMediatorDomainEventDispatcher()
     .AddUnitOfWorkBehavior();
-
-// e.g. AddPostgreSqlUnitOfWork<AppDbContext>(...) afterwards; its
-// TryAdd of the default dispatcher then yields to the mediator one.
 ```
 
-- `AddMediatorDomainEventDispatcher` registers `MediatorDomainEventDispatcher` as a scoped `IDomainEventDispatcher` with TryAdd semantics, so call it **before** whatever registers the default `ServiceProviderDomainEventDispatcher` (typically the unit-of-work registration).
+- `AddMediatorDomainEventDispatcher` registers `MediatorDomainEventDispatcher` as the scoped `IDomainEventDispatcher`. It replaces a registration of the default `ServiceProviderDomainEventDispatcher`, and a later `AddDomainEventDispatcher` call leaves it in place, so the order of the two calls does not matter. A dispatcher of your own that is already registered is kept.
 - `AddUnitOfWorkBehavior` adds the open generic `UnitOfWorkBehavior<,>` as a scoped `IPipelineBehavior<,>` with TryAddEnumerable, so calling it twice registers the behavior once.
 
 ## Commands commit the unit of work

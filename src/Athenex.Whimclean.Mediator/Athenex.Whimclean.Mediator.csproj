@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Mediator</Title>
     <Description>Optional Mediator (martinothamar/Mediator) integration: a command unit-of-work pipeline behavior and domain-event delivery as mediator notifications.</Description>
     <PackageTags>mediator;cqrs;pipeline-behavior;domain-events;unit-of-work;notifications</PackageTags>
-    <PackageReleaseNotes>2.3.0: behavior change: MediatorDomainEventDispatcher ignores a MissingMessageHandlerException only when it is raised for its own notification. One raised inside a handler, such as a handler sending a message that has no handler, now propagates instead of being swallowed.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: behavior change: MediatorDomainEventDispatcher ignores a MissingMessageHandlerException only when it is raised for its own notification. One raised inside a handler, such as a handler sending a message that has no handler, now propagates instead of being swallowed. Behavior change: AddMediatorDomainEventDispatcher replaces a registration of the default ServiceProviderDomainEventDispatcher, so calling AddDomainEventDispatcher first no longer leaves the mediator handlers unreached; a custom dispatcher is still left in place.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

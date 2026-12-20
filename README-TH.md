@@ -527,7 +527,7 @@ services.AddScoped<IDomainEventDispatcher, MediatorDomainEventDispatcher>();
 services.AddPostgreSqlUnitOfWork<ApplicationDbContext>(connectionString);
 ```
 
-`NullableAuditActorResolver<TUserId>` แปลง id ผู้ใช้ชนิด value type ที่ไม่เป็น null เช่น `Guid` ไปเป็นฟิลด์ audit แบบ nullable เช่น `Guid?`; `IdentityAuditActorResolver<TActor>` ใช้เมื่อ id ผู้ใช้และ actor ที่เก็บใช้ชนิดเดียวกันที่ไม่เป็น null ทางลัด `AddNullableAuditActorResolver<Guid>()`, `AddIdentityAuditActorResolver<Guid>()`, `AddDomainEventDispatcher()` และ `AddMediatorDomainEventDispatcher()` ลงทะเบียน service ชุดเดียวกันด้วยพฤติกรรม `TryAdd`
+`NullableAuditActorResolver<TUserId>` แปลง id ผู้ใช้ชนิด value type ที่ไม่เป็น null เช่น `Guid` ไปเป็นฟิลด์ audit แบบ nullable เช่น `Guid?`; `IdentityAuditActorResolver<TActor>` ใช้เมื่อ id ผู้ใช้และ actor ที่เก็บใช้ชนิดเดียวกันที่ไม่เป็น null ทางลัด `AddNullableAuditActorResolver<Guid>()`, `AddIdentityAuditActorResolver<Guid>()` และ `AddDomainEventDispatcher()` ลงทะเบียน service ชุดเดียวกันด้วยพฤติกรรม `TryAdd` ส่วน `AddMediatorDomainEventDispatcher()` จะแทนที่ dispatcher ตัว default ด้วย หาก `AddDomainEventDispatcher()` ลงทะเบียนไว้ก่อน
 
 options ของ Npgsql อยู่ที่ขอบของ provider:
 
