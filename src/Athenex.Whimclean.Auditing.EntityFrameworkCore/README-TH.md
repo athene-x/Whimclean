@@ -84,10 +84,16 @@ services.AddEntityFrameworkCoreAuditLog<Guid, Guid, AuditLogMapping>(
 - ใน context ที่ทำ migration ให้ใช้ `new AuditLogMapping()` แทนค่าเริ่มต้น `ApplyConfigurationsFromAssembly` ก็หาเจอเช่นกัน
 - type argument ตัวที่สามรับ `IEntityTypeConfiguration<AuditLog<TUserId, TTenantId>>` ใดก็ได้ที่มี public constructor แบบไม่มี parameter แอปพลิเคชันที่มี configuration ของตัวเองอยู่แล้วจึงใช้ต่อได้
 
+context ของ writer สร้าง model จาก configuration นั้นอย่างเดียว การตั้งค่าของ context ที่ทำ migration จึงไม่มีผลกับมัน:
+
+- schema เริ่มต้นที่ตั้งด้วย `HasDefaultSchema("app")` ไม่มีผล ให้ระบุ schema ใน configuration แทน ด้วย `builder.ToTable("AuditLogs", "app")`
+- naming convention ที่เพิ่มผ่าน options เช่น `UseSnakeCaseNamingConvention()` มีผลเฉพาะเมื่อ `configureDbContext` เพิ่มด้วย: `options => options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention()`
+- convention ที่เพิ่มใน `ConfigureConventions` ของ context ที่ทำ migration ไม่มีผล ให้ตั้งสิ่งที่มันเปลี่ยนไว้ใน configuration
+
 ## พฤติกรรม
 
 - การเขียนแต่ละครั้งใช้ context ใหม่ที่ map เฉพาะตาราง audit รายการจึง commit บน connection ของตัวเอง
-- command ที่ล้มเหลวและ roll back ยังเหลือรายการ audit ของมันไว้
+- command ที่ล้มเหลวและ roll back ยังเหลือรายการ audit ของมันไว้ รวมถึง command ที่อยู่ใน `TransactionScope` เพราะ writer ระงับ ambient transaction ไว้
 - การเขียน audit ที่ล้มเหลวไม่ทิ้งอะไรค้างไว้ให้การเขียนครั้งถัดไป
 - context ของ writer ไม่ได้เป็น service `dotnet ef` จึงยังแสดงเฉพาะ context ของแอปพลิเคชัน
 

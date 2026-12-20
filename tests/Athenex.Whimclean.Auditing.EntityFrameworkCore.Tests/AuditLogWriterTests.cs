@@ -226,6 +226,44 @@ public sealed class AuditLogWriterTests : IDisposable
         Assert.Contains("Microsoft.EntityFrameworkCore.Database.Command", logging.Categories);
     }
 
+    [Fact]
+    public async Task Write_StaysOutOfAnAmbientTransactionScope()
+    {
+        var interceptor = new AmbientTransactionRecorder();
+        var services = new ServiceCollection();
+        services.AddEntityFrameworkCoreAuditLog<Guid, Guid>(
+            options => options.UseSqlite(_connection).AddInterceptors(interceptor));
+        await using var provider = services.BuildServiceProvider();
+        await CreateSchemaAsync<AuditLogConfiguration<Guid, Guid>>();
+
+        using (new System.Transactions.TransactionScope(
+                   System.Transactions.TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await WriteAsync(provider, Entry(Guid.NewGuid()));
+            Assert.NotNull(System.Transactions.Transaction.Current);
+        }
+
+        Assert.True(interceptor.Saved);
+        Assert.False(interceptor.SawAmbientTransaction);
+    }
+
+    private sealed class AmbientTransactionRecorder : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public bool Saved { get; private set; }
+
+        public bool SawAmbientTransaction { get; private set; }
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            Saved = true;
+            SawAmbientTransaction |= System.Transactions.Transaction.Current is not null;
+            return ValueTask.FromResult(result);
+        }
+    }
+
     private static AuditLog<Guid, Guid> Entry(Guid id) =>
         AuditLog<Guid, Guid>.Create(
             id,

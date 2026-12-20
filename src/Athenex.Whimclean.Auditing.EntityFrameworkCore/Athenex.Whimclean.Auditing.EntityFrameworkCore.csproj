@@ -3,9 +3,9 @@
   <PropertyGroup>
     <Product>Athenex Whimclean Auditing Entity Framework Core</Product>
     <Title>Athenex Whimclean Auditing Entity Framework Core</Title>
-    <Description>EF Core storage for the Whimclean audit log: the table mapping of the audit entry and a writer that commits each entry through its own DbContext, outside the command's unit of work.</Description>
+    <Description>EF Core storage for the audit log: the table mapping of the audit entry and a writer that commits each entry through its own DbContext, outside the command's unit of work.</Description>
     <PackageTags>auditing;audit-log;entity-framework-core;efcore</PackageTags>
-    <PackageReleaseNotes>2.2.0, first release: the audit entry table mapping and an audit log writer that commits each entry through its own DbContext.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: the writer suppresses an ambient TransactionScope, so an entry written for a command inside a scope that rolls back is no longer rolled back with it. Docs state that the default schema and naming conventions of the migrating context do not reach the writer's context.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

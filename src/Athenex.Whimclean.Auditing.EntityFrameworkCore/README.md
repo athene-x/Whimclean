@@ -84,10 +84,16 @@ services.AddEntityFrameworkCoreAuditLog<Guid, Guid, AuditLogMapping>(
 - In the migrating context, apply `new AuditLogMapping()` instead of the default. `ApplyConfigurationsFromAssembly` also finds it.
 - The third type argument accepts any `IEntityTypeConfiguration<AuditLog<TUserId, TTenantId>>` with a public parameterless constructor. An application that already has its own configuration can keep it.
 
+The writer's context builds its model from that configuration alone. Settings of the migrating context do not reach it:
+
+- A default schema set with `HasDefaultSchema("app")` does not apply. Name the schema in the configuration instead, with `builder.ToTable("AuditLogs", "app")`.
+- A naming convention added through the options, such as `UseSnakeCaseNamingConvention()`, applies only if `configureDbContext` adds it too: `options => options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention()`.
+- Conventions added in `ConfigureConventions` of the migrating context do not apply; set what they change in the configuration.
+
 ## Behavior
 
 - Each write goes through a new context that maps only the audit table, so the entry commits on its own connection.
-- A command that fails and rolls back still leaves its entry.
+- A command that fails and rolls back still leaves its entry, including a command inside a `TransactionScope`: the writer suppresses the ambient transaction.
 - A failed audit write leaves nothing behind for the next one.
 - The writer's context is not a service, so `dotnet ef` keeps listing only the application's contexts.
 

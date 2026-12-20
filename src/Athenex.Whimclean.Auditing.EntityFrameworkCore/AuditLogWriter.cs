@@ -1,3 +1,4 @@
+using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Athenex.Whimclean.Auditing.EntityFrameworkCore;
@@ -19,9 +20,16 @@ internal sealed class AuditLogWriter<TUserId, TTenantId, TConfiguration>(
     {
         ArgumentNullException.ThrowIfNull(entry);
 
+        // Suppresses an ambient TransactionScope around the command, which
+        // the writer's connection would otherwise enlist in when it opens:
+        // the entry must survive the command's rollback.
+        using var suppress = new TransactionScope(
+            TransactionScopeOption.Suppress,
+            TransactionScopeAsyncFlowOption.Enabled);
         await using var context = contextFactory.Create();
 
         context.Add(entry);
         await context.SaveChangesAsync(cancellationToken);
+        suppress.Complete();
     }
 }
