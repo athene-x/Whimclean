@@ -26,6 +26,9 @@ public abstract class ListQueryRequestValidator<TRequest> : AbstractValidator<TR
 
     private HashSet<string>? _sortFields;
 
+    private const string FilterExpressionNotAllowedError =
+        "This endpoint does not accept a filter expression.";
+
     /// <summary>
     /// Registers the rules every list request must satisfy: search term
     /// length, page and size ranges, and well-formed sort and filter
@@ -108,6 +111,15 @@ public abstract class ListQueryRequestValidator<TRequest> : AbstractValidator<TR
 
                 if (node is null)
                 {
+                    return;
+                }
+
+                // Fails closed: a query applies the expression with
+                // ApplyFilter, which throws for a comparison it does not
+                // know, so an endpoint must name the fields it accepts.
+                if (_filterFields.Count == 0)
+                {
+                    context.AddFailure(FilterExpressionNotAllowedError);
                     return;
                 }
 
@@ -236,11 +248,14 @@ public abstract class ListQueryRequestValidator<TRequest> : AbstractValidator<TR
 
     /// <summary>
     /// Allows <paramref name="field" /> in
-    /// <see cref="ListQueryRequest.Filters" /> with the given operators
+    /// <see cref="ListQueryRequest.Filters" /> and
+    /// <see cref="ListQueryRequest.Filter" /> with the given operators
     /// (<see cref="FilterOperator.Equal" /> and
     /// <see cref="FilterOperator.In" /> when none are given) and any
     /// value. Once any filter field is allowed, filters naming other
-    /// fields are rejected.
+    /// fields are rejected. Until a field is allowed, every
+    /// <see cref="ListQueryRequest.Filter" /> expression is rejected, while
+    /// <see cref="ListQueryRequest.Filters" /> accepts any field.
     /// </summary>
     protected void AllowFilterField(string field, params FilterOperator[] operators) =>
         AllowFilterField(field, _ => true, operators);

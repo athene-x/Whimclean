@@ -239,6 +239,7 @@ The base validator rejects:
 - a `filter` expression with more than `ListQueryOptions.MaximumFilterTerms` comparisons;
 - a `filter` expression nested deeper than `ListQueryOptions.MaximumFilterDepth` groups;
 - an `or` in a `filter` expression that the endpoint has not allowed;
+- any `filter` expression when the endpoint allows no filter field;
 - a `searchTerm` longer than `ListQueryOptions.MaximumSearchLength`.
 
 The allow-lists add endpoint-specific rules:
@@ -255,7 +256,8 @@ The allow-lists add endpoint-specific rules:
 How the allow-lists behave:
 
 - Once any filter field is allowed, filters naming other fields are rejected.
-- Without an allow-list, every field passes and the query ignores what it does not know.
+- Without a filter field allow-list, every `filters` field passes and the query decides what an unknown field does: the loop over `ListQueryOptions.Filters` usually skips it. A `filter` expression is rejected instead, because `ApplyFilter` throws for a comparison the query does not know. An endpoint that accepts `filter` must allow its fields.
+- Without `AllowSortFields`, every sort field passes and the query skips the names it does not know.
 - Rejections name the offending field, operator or value, for example `Sort field 'email' is not supported.`
 
 ### Filter expressions

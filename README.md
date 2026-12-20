@@ -397,7 +397,7 @@ Besides the repeated `filters` values, a list request accepts one `filter` expre
 
 Keywords are case-insensitive. A `+` in a date-time offset must be sent as `%2B`. An expression holds at most 1,000 characters, 20 comparisons and 3 levels of nested groups.
 
-The field allow-list of the validator applies to every comparison in the expression. `or` is rejected unless the endpoint opts in:
+The field allow-list of the validator applies to every comparison in the expression, and an endpoint that allows no filter field rejects every expression. `or` is rejected unless the endpoint opts in:
 
 ```csharp
 public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembersRequest>

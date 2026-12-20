@@ -36,6 +36,11 @@ public sealed class ListQueryFilterExpressionTests
 
     private sealed class OpenValidator : ListQueryRequestValidator<ListThingsRequest>;
 
+    private sealed class AgeOnlyValidator : ListQueryRequestValidator<ListThingsRequest>
+    {
+        public AgeOnlyValidator() => AllowFilterField("age", FilterOperator.GreaterThanOrEqual);
+    }
+
     private sealed class RestrictedValidator : ListQueryRequestValidator<ListThingsRequest>
     {
         public RestrictedValidator()
@@ -159,10 +164,27 @@ public sealed class ListQueryFilterExpressionTests
     [Fact]
     public void Validator_RejectsOrUnlessAllowed()
     {
-        var errors = Errors(new OpenValidator(), new() { Filter = "a eq 1 or a eq 2" });
+        var errors = Errors(new AgeOnlyValidator(), new() { Filter = "age ge 1 or age ge 2" });
 
-        Assert.Equal(["Filter cannot join 'a' with 'or'."], errors);
-        Assert.Empty(Errors(new OpenValidator(), new() { Filter = "a eq 1 and b eq 2" }));
+        Assert.Equal(["Filter cannot join 'age' with 'or'."], errors);
+        Assert.Empty(Errors(new AgeOnlyValidator(), new() { Filter = "age ge 1 and age ge 2" }));
+    }
+
+    [Theory]
+    [InlineData("a eq 1")]
+    [InlineData("a eq 1 and b eq 2")]
+    [InlineData("a eq 1 or a eq 2")]
+    public void Validator_WithoutAllowedFields_RejectsEveryFilterExpression(string filter)
+    {
+        Assert.Equal(
+            ["This endpoint does not accept a filter expression."],
+            Errors(new OpenValidator(), new() { Filter = filter }));
+    }
+
+    [Fact]
+    public void Validator_WithoutAllowedFields_StillAcceptsRepeatedFilters()
+    {
+        Assert.Empty(Errors(new OpenValidator(), new() { Filters = ["a:eq:1", "b:eq:2"] }));
     }
 
     [Theory]

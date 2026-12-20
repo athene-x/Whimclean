@@ -239,6 +239,7 @@ validator พื้นฐานปฏิเสธ:
 - expression ของ `filter` ที่มีการเปรียบเทียบมากกว่า `ListQueryOptions.MaximumFilterTerms` ตัว
 - expression ของ `filter` ที่ซ้อนกลุ่มลึกกว่า `ListQueryOptions.MaximumFilterDepth` ชั้น
 - `or` ใน expression ของ `filter` ที่ endpoint ยังไม่ได้อนุญาต
+- expression ของ `filter` ทุกแบบ เมื่อ endpoint ไม่ได้อนุญาตฟิลด์ filter ใดเลย
 - `searchTerm` ที่ยาวเกิน `ListQueryOptions.MaximumSearchLength`
 
 allow-list เพิ่มกฎเฉพาะของแต่ละ endpoint:
@@ -255,7 +256,8 @@ allow-list เพิ่มกฎเฉพาะของแต่ละ endpoint
 พฤติกรรมของ allow-list:
 
 - เมื่ออนุญาตฟิลด์ filter ใดแล้ว ระบบปฏิเสธ filter ที่ระบุฟิลด์อื่น
-- ถ้าไม่มี allow-list ทุกฟิลด์จะผ่าน และ query จะละเลยสิ่งที่ไม่รู้จัก
+- ถ้าไม่มี allow-list ของฟิลด์ filter ทุกฟิลด์ของ `filters` จะผ่าน และ query เป็นผู้ตัดสินว่าจะทำอย่างไรกับฟิลด์ที่ไม่รู้จัก โดยปกติ loop ที่วนบน `ListQueryOptions.Filters` จะข้ามไป ส่วน expression ของ `filter` จะถูกปฏิเสธ เพราะ `ApplyFilter` throw เมื่อเจอการเปรียบเทียบที่ query ไม่รู้จัก endpoint ที่รับ `filter` จึงต้องอนุญาตฟิลด์ของตน
+- ถ้าไม่เรียก `AllowSortFields` ทุกฟิลด์ของ sort จะผ่าน และ query จะข้ามชื่อที่ไม่รู้จัก
 - ข้อความปฏิเสธระบุชื่อฟิลด์ operator หรือค่าที่ผิด เช่น `Sort field 'email' is not supported.`
 
 ### filter expression

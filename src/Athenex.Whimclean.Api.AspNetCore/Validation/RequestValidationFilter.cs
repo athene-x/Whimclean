@@ -76,10 +76,16 @@ internal static class RequestValidationFilter
         };
     }
 
+    // A type in the global namespace, such as a record declared in a
+    // top-level Program.cs, is a candidate; framework types are not.
     private static bool IsCandidate(Type type) =>
         type is { IsValueType: false, IsArray: false, IsPointer: false, IsByRef: false } &&
         type != typeof(string) &&
+        !IsInNamespace(type, "System") &&
+        !IsInNamespace(type, "Microsoft");
+
+    private static bool IsInNamespace(Type type, string root) =>
         type.Namespace is { } ns &&
-        !ns.StartsWith("System", StringComparison.Ordinal) &&
-        !ns.StartsWith("Microsoft", StringComparison.Ordinal);
+        ns.StartsWith(root, StringComparison.Ordinal) &&
+        (ns.Length == root.Length || ns[root.Length] == '.');
 }

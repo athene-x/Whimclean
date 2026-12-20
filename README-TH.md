@@ -402,7 +402,7 @@ return items.ToPage(options, totalItems);
 
 keyword ไม่สนตัวพิมพ์เล็กใหญ่ เครื่องหมาย `+` ใน offset ของวันเวลาต้องส่งเป็น `%2B` expression หนึ่งตัวยาวได้ไม่เกิน 1,000 ตัวอักษร มีการเปรียบเทียบได้ไม่เกิน 20 ตัว และซ้อนกลุ่มได้ไม่เกิน 3 ชั้น
 
-allow-list ของ field ใน validator ใช้กับการเปรียบเทียบทุกตัวใน expression ส่วน `or` จะถูกปฏิเสธจนกว่า endpoint จะประกาศอนุญาต
+allow-list ของ field ใน validator ใช้กับการเปรียบเทียบทุกตัวใน expression และ endpoint ที่ไม่ได้อนุญาต field ใดเลยจะปฏิเสธ expression ทุกตัว ส่วน `or` จะถูกปฏิเสธจนกว่า endpoint จะประกาศอนุญาต
 
 ```csharp
 public sealed class ListMembersValidator : ListQueryRequestValidator<ListMembersRequest>
