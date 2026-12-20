@@ -4,8 +4,8 @@ namespace Athenex.Whimclean.Domain.Results;
 /// A <see cref="Result" /> that also carries a value on success. Failure
 /// carries only the <see cref="Result.Error" />; the value is reachable
 /// solely through <see cref="Value" />, <see cref="Match{TResult}" />,
-/// <see cref="Map{TResult}" />, or <see cref="Bind{TResult}" />, which
-/// together form the composition surface.
+/// and the <c>Map</c> and <c>Bind</c> members (with their <c>Async</c>
+/// forms), which together form the composition surface.
 /// </summary>
 /// <typeparam name="TValue">
 /// The value produced on success; constrained to non-nullable types so a
@@ -146,5 +146,81 @@ public sealed class Result<TValue> : Result
         ArgumentNullException.ThrowIfNull(bind);
 
         return IsSuccess ? bind(Value) : Result<TResult>.Failure(Error);
+    }
+
+    /// <summary>
+    /// Chains a further operation that can fail but produces no value: on
+    /// success, returns what <paramref name="bind" /> produces from the
+    /// value; a failure passes through with its error, and
+    /// <paramref name="bind" /> is never invoked.
+    /// </summary>
+    /// <param name="bind">The next operation; must not be null.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="bind" /> is <see langword="null" />.
+    /// </exception>
+    public Result Bind(Func<TValue, Result> bind)
+    {
+        ArgumentNullException.ThrowIfNull(bind);
+
+        return IsSuccess ? bind(Value) : Result.Failure(Error);
+    }
+
+    /// <summary>
+    /// The asynchronous form of
+    /// <see cref="Map{TResult}(Func{TValue, TResult})" />: awaits
+    /// <paramref name="map" /> only on success.
+    /// </summary>
+    /// <typeparam name="TResult">The transformed value type.</typeparam>
+    /// <param name="map">The transformation; must not be null.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="map" /> is <see langword="null" />.
+    /// </exception>
+    public async Task<Result<TResult>> MapAsync<TResult>(
+        Func<TValue, Task<TResult>> map)
+        where TResult : notnull
+    {
+        ArgumentNullException.ThrowIfNull(map);
+
+        return IsSuccess
+            ? Result<TResult>.Success(await map(Value).ConfigureAwait(false))
+            : Result<TResult>.Failure(Error);
+    }
+
+    /// <summary>
+    /// The asynchronous form of
+    /// <see cref="Bind{TResult}(Func{TValue, Result{TResult}})" />: awaits
+    /// <paramref name="bind" /> only on success.
+    /// </summary>
+    /// <typeparam name="TResult">The value type of the chained result.</typeparam>
+    /// <param name="bind">The next operation; must not be null.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="bind" /> is <see langword="null" />.
+    /// </exception>
+    public async Task<Result<TResult>> BindAsync<TResult>(
+        Func<TValue, Task<Result<TResult>>> bind)
+        where TResult : notnull
+    {
+        ArgumentNullException.ThrowIfNull(bind);
+
+        return IsSuccess
+            ? await bind(Value).ConfigureAwait(false)
+            : Result<TResult>.Failure(Error);
+    }
+
+    /// <summary>
+    /// The asynchronous form of <see cref="Bind(Func{TValue, Result})" />:
+    /// awaits <paramref name="bind" /> only on success.
+    /// </summary>
+    /// <param name="bind">The next operation; must not be null.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="bind" /> is <see langword="null" />.
+    /// </exception>
+    public async Task<Result> BindAsync(Func<TValue, Task<Result>> bind)
+    {
+        ArgumentNullException.ThrowIfNull(bind);
+
+        return IsSuccess
+            ? await bind(Value).ConfigureAwait(false)
+            : Result.Failure(Error);
     }
 }

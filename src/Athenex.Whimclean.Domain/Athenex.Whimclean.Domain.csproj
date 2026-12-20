@@ -5,7 +5,7 @@
     <Title>Athenex Whimclean Domain</Title>
     <Description>Domain-driven design abstractions for entities, aggregate roots, domain events, activation state, text normalization, and operation results. Carries no persistence concerns.</Description>
     <PackageTags>ddd;domain-driven-design;aggregate-root;domain-events;result;clean-architecture</PackageTags>
-    <PackageReleaseNotes>2.2.0: adds a net11.0 build alongside net10.0; no API changes.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: adds Map and Bind on Result, Bind from Result&lt;TValue&gt; to Result, MapAsync and BindAsync on both result types, and ResultTaskExtensions so a chain on Task&lt;Result&gt; or Task&lt;Result&lt;TValue&gt;&gt; needs one await. Adds TextNormalizer.NormalizeText, which removes invisible characters and applies Unicode normalization form C before normalizing whitespace. Corrects the documentation of when domain events are cleared (after the save, before dispatch) and of what NormalizeSlug guarantees.</PackageReleaseNotes>
   </PropertyGroup>
 
 </Project>

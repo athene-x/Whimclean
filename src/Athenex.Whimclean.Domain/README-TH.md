@@ -69,7 +69,16 @@ factory ของ error แต่ละตัวกำหนด `ErrorType` ท�
 
 - ตรวจ `IsSuccess` หรือ `IsFailure` ก่อนอ่าน `Result<TValue>.Value` ซึ่งจะ throw เมื่อผลลัพธ์ล้มเหลว
 - ค่าและ error แปลงเป็น result ได้โดยนัย (implicit) แต่ C# ไม่ใช้ conversion ที่ผู้ใช้กำหนดกับค่าที่มี type เป็น interface ถ้า expression มี type เป็น interface (เช่นตัวแปรที่ประกาศเป็น `IReadOnlyList<T>`) ให้เขียน `Result<IReadOnlyList<T>>.Success(items)`
-- `Match`, `Map` กับ `Bind` ต่อ result เป็นลูกโซ่ได้โดยไม่ต้องแกะค่าออก
+- `Match`, `Map` กับ `Bind` ต่อ result เป็นลูกโซ่ได้โดยไม่ต้องแกะค่าออก เมื่อขั้นไหนล้มเหลว ขั้นที่เหลือจะถูกข้ามและ error เดิมถูกส่งต่อ
+
+`Map` กับ `Bind` ใช้ได้กับ result ทั้งสองแบบและข้ามแบบกันได้: `Result.Map(() => value)` สร้างค่าต่อจากขั้นที่ไม่มีค่า และ `Result<TValue>.Bind(value => Result)` เรียกขั้นที่ไม่คืนค่า ทุกตัวมีรูป `Async` ที่รับขั้นที่คืน `Task` และมีตัวชื่อเดียวกันบน `Task<Result>` กับ `Task<Result<TValue>>` ด้วย ลูกโซ่แบบ async จึงใช้ `await` ครั้งเดียว:
+
+```csharp
+Task<Result<OrderDto>> Submit(Guid id) =>
+    LoadOrderAsync(id)                          // Task<Result<Order>>
+        .Bind(order => order.Submit())          // Order.Submit คืน Result
+        .MapAsync(() => SaveAsync(id));         // Task<OrderDto>
+```
 
 ## behavior
 
@@ -110,6 +119,7 @@ aggregate ที่ต้องใช้ค่าเช่น `CreatedAt` ใน
 | Method | สิ่งที่ทำ |
 | --- | --- |
 | `NormalizeWhitespace` | ตัดช่องว่างหัวท้าย และยุบช่องว่างที่ติดกันให้เหลือช่องว่างเดียว |
+| `NormalizeText` | ลบอักขระที่มองไม่เห็นซึ่งมักติดมากับข้อความที่ copy มา (soft hyphen, zero-width space, word joiner, byte order mark) ทำ Unicode normalization แบบ C แล้วจัดช่องว่างแบบ `NormalizeWhitespace` ใช้ก่อนเก็บหรือเทียบชื่อ แบบ C จัดลำดับสระล่างกับวรรณยุกต์ให้เหมือนกัน แต่ข้อความไทยที่ตาเห็นเหมือนกันยังอาจต่างกันได้ คือสระบนกับวรรณยุกต์ที่พิมพ์สลับลำดับ และสระอำ (`ำ`) กับนิคหิตตามด้วยสระอา (`ํา`) |
 | `NormalizeSlug` | ทำเพิ่มโดยแปลงค่าเป็นตัวพิมพ์เล็ก และเปลี่ยนช่องว่าง ขีดกลาง และขีดล่างให้เป็นขีดกลางเดียว โดยไม่มีขีดกลางที่หัวหรือท้าย ตัวอักษรอื่นผ่านไปตามเดิมและผลลัพธ์อาจเป็นสตริงว่าง จึงต้องตรวจผลลัพธ์กับชุดตัวอักษรที่ต้องการเอง (เช่นก่อนใช้เป็น DNS label) |
 
-Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean
+Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: <https://github.com/athene-x/Whimclean>

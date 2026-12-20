@@ -117,4 +117,119 @@ public class Result
 
         return IsSuccess ? onSuccess() : onFailure(Error);
     }
+
+    /// <summary>
+    /// Produces a value after a successful result with
+    /// <paramref name="map" />; a failure passes through unchanged with
+    /// its error, and <paramref name="map" /> is never invoked.
+    /// On a <see cref="Result{TValue}" /> this member ignores the value;
+    /// use the overload whose delegate takes the value to keep it.
+    /// </summary>
+    /// <typeparam name="TValue">The produced value type.</typeparam>
+    /// <param name="map">Produces the value; must not be null.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="map" /> is <see langword="null" />.
+    /// </exception>
+    public Result<TValue> Map<TValue>(Func<TValue> map)
+        where TValue : notnull
+    {
+        ArgumentNullException.ThrowIfNull(map);
+
+        return IsSuccess
+            ? Result<TValue>.Success(map())
+            : Result<TValue>.Failure(Error);
+    }
+
+    /// <summary>
+    /// Chains a further operation that can fail: on success, returns what
+    /// <paramref name="bind" /> produces; a failure passes through
+    /// unchanged with its error, and <paramref name="bind" /> is never
+    /// invoked.
+    /// On a <see cref="Result{TValue}" /> this member ignores the value;
+    /// use the overload whose delegate takes the value to keep it.
+    /// </summary>
+    /// <param name="bind">The next operation; must not be null.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="bind" /> is <see langword="null" />.
+    /// </exception>
+    public Result Bind(Func<Result> bind)
+    {
+        ArgumentNullException.ThrowIfNull(bind);
+
+        return IsSuccess ? bind() : this;
+    }
+
+    /// <summary>
+    /// Chains a further operation that can fail and produces a value: on
+    /// success, returns what <paramref name="bind" /> produces; a failure
+    /// passes through unchanged with its error, and
+    /// <paramref name="bind" /> is never invoked.
+    /// </summary>
+    /// <typeparam name="TValue">The value type of the chained result.</typeparam>
+    /// <param name="bind">The next operation; must not be null.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="bind" /> is <see langword="null" />.
+    /// </exception>
+    public Result<TValue> Bind<TValue>(Func<Result<TValue>> bind)
+        where TValue : notnull
+    {
+        ArgumentNullException.ThrowIfNull(bind);
+
+        return IsSuccess ? bind() : Result<TValue>.Failure(Error);
+    }
+
+    /// <summary>
+    /// The asynchronous form of <see cref="Map{TValue}(Func{TValue})" />:
+    /// awaits <paramref name="map" /> only on success.
+    /// </summary>
+    /// <typeparam name="TValue">The produced value type.</typeparam>
+    /// <param name="map">Produces the value; must not be null.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="map" /> is <see langword="null" />.
+    /// </exception>
+    public async Task<Result<TValue>> MapAsync<TValue>(Func<Task<TValue>> map)
+        where TValue : notnull
+    {
+        ArgumentNullException.ThrowIfNull(map);
+
+        return IsSuccess
+            ? Result<TValue>.Success(await map().ConfigureAwait(false))
+            : Result<TValue>.Failure(Error);
+    }
+
+    /// <summary>
+    /// The asynchronous form of <see cref="Bind(Func{Result})" />: awaits
+    /// <paramref name="bind" /> only on success.
+    /// </summary>
+    /// <param name="bind">The next operation; must not be null.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="bind" /> is <see langword="null" />.
+    /// </exception>
+    public async Task<Result> BindAsync(Func<Task<Result>> bind)
+    {
+        ArgumentNullException.ThrowIfNull(bind);
+
+        return IsSuccess ? await bind().ConfigureAwait(false) : this;
+    }
+
+    /// <summary>
+    /// The asynchronous form of
+    /// <see cref="Bind{TValue}(Func{Result{TValue}})" />: awaits
+    /// <paramref name="bind" /> only on success.
+    /// </summary>
+    /// <typeparam name="TValue">The value type of the chained result.</typeparam>
+    /// <param name="bind">The next operation; must not be null.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="bind" /> is <see langword="null" />.
+    /// </exception>
+    public async Task<Result<TValue>> BindAsync<TValue>(
+        Func<Task<Result<TValue>>> bind)
+        where TValue : notnull
+    {
+        ArgumentNullException.ThrowIfNull(bind);
+
+        return IsSuccess
+            ? await bind().ConfigureAwait(false)
+            : Result<TValue>.Failure(Error);
+    }
 }

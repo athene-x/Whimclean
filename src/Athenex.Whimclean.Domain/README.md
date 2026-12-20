@@ -69,7 +69,16 @@ Read and combine results as follows:
 
 - Check `IsSuccess` or `IsFailure` before reading `Result<TValue>.Value`, which throws on a failed result.
 - Values and errors convert implicitly to results. C# applies no user-defined conversion from an interface type, so when the expression's type is an interface (for example a variable typed `IReadOnlyList<T>`), write `Result<IReadOnlyList<T>>.Success(items)`.
-- `Match`, `Map` and `Bind` chain results without unwrapping them.
+- `Match`, `Map` and `Bind` chain results without unwrapping them. A failure skips every later step and keeps its error.
+
+`Map` and `Bind` work on both result types and between them: `Result.Map(() => value)` produces a value after a step that has none, and `Result<TValue>.Bind(value => Result)` runs a step that returns no value. Each has an `Async` form that takes a `Task`-returning step, and the same members extend `Task<Result>` and `Task<Result<TValue>>`, so an asynchronous chain needs a single `await`:
+
+```csharp
+Task<Result<OrderDto>> Submit(Guid id) =>
+    LoadOrderAsync(id)                          // Task<Result<Order>>
+        .Bind(order => order.Submit())          // Order.Submit returns Result
+        .MapAsync(() => SaveAsync(id));         // Task<OrderDto>
+```
 
 ## Behaviors
 
@@ -110,6 +119,7 @@ This package contains no EF Core, ASP.NET Core, Identity, PostgreSQL, or multite
 | Method | What it does |
 | --- | --- |
 | `NormalizeWhitespace` | Trims and collapses runs of whitespace into single spaces. |
+| `NormalizeText` | Removes invisible characters that pasted text often carries (soft hyphen, zero-width space, word joiner, byte order mark), applies Unicode normalization form C, then normalizes whitespace. Use it before storing or comparing names. Form C orders a Thai below-base vowel and a tone mark, but Thai text that looks the same can still differ: an above-base vowel and a tone mark typed in the other order, or sara am (`ำ`) against nikhahit followed by sara aa (`ํา`). |
 | `NormalizeSlug` | Additionally lower-cases the value and turns whitespace, hyphens and underscores into single hyphens, with none at either end. Other characters pass through and the result can be empty, so validate it against the character set you need (for example before using it as a DNS label). |
 
-Repository and full architecture guide: https://github.com/athene-x/Whimclean
+Repository and full architecture guide: <https://github.com/athene-x/Whimclean>
