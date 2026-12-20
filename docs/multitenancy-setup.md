@@ -117,6 +117,8 @@ using (AmbientCurrentTenant<Guid>.Begin(tenantId))
 
 The caller vouches for the tenant — `Begin` performs no access validation.
 
+These registrations belong to a separate worker host. A `BackgroundService` inside the API host resolves `ICurrentTenant<Guid>` to the HTTP tenant context, so `Begin` has no effect there: its reads return no tenant-owned rows and its tenant-owned writes throw `CurrentTenantRequiredException`.
+
 ---
 
 ## Case 1: Logical isolation (shared schema, `TenantId` column)

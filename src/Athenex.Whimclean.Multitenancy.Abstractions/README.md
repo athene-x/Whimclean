@@ -50,6 +50,11 @@ Wrap tenant-scoped work in `using (AmbientCurrentTenant<Guid>.Begin(tenantId))`.
 - Scopes nest.
 - Disposing restores the previous tenant.
 - The caller vouches for the tenant, because no access validation happens there.
+- Disposing a scope twice has no further effect.
+
+The scope follows the async flow. Begin and dispose it in the same method: a scope opened inside an async method that returns the token does not reach the caller.
+
+`Begin` only works where `AmbientCurrentTenant<TTenantId>` is the registered `ICurrentTenant<TTenantId>`. A background service running inside an API host that resolves tenants from HTTP does not see the scope: its reads return no tenant-owned rows and its tenant-owned writes throw `CurrentTenantRequiredException`.
 
 ## Consumer-owned access validation
 
@@ -90,6 +95,6 @@ The package also defines two exceptions for fail-closed persistence boundaries:
 | Exception | Situation |
 | --- | --- |
 | `CurrentTenantRequiredException` | Tenant-owned changes are about to be persisted without an established current tenant. |
-| `TenantAccessViolationException` | A save would change a record owned by another tenant. |
+| `TenantAccessViolationException` | A save would add, change or delete a record whose `TenantId` differs from the current tenant, or would change a record's `TenantId` (even to the current tenant). |
 
 Repository and full architecture guide: https://github.com/athene-x/Whimclean

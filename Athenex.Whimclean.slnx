@@ -30,6 +30,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Athenex.Whimclean.Domain.Tests/Athenex.Whimclean.Domain.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Application.Tests/Athenex.Whimclean.Application.Tests.csproj" />
+    <Project Path="tests/Athenex.Whimclean.Multitenancy.Abstractions.Tests/Athenex.Whimclean.Multitenancy.Abstractions.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Infrastructure.Tests/Athenex.Whimclean.Infrastructure.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Tests/Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Tests.csproj" />
     <Project Path="tests/Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Multitenancy.Tests/Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Multitenancy.Tests.csproj" />

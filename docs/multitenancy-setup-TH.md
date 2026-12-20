@@ -117,6 +117,8 @@ using (AmbientCurrentTenant<Guid>.Begin(tenantId))
 
 ผู้เรียกเป็นผู้รับรอง tenant เอง — `Begin` ไม่ตรวจสอบสิทธิ์การเข้าถึง
 
+การลงทะเบียนนี้ใช้กับ worker host ที่แยกออกมา `BackgroundService` ที่อยู่ใน API host จะได้ `ICurrentTenant<Guid>` เป็น tenant context ของ HTTP ทำให้ `Begin` ไม่มีผล การอ่านจะไม่ได้ข้อมูลที่ tenant เป็นเจ้าของเลย และการเขียนข้อมูลที่ tenant เป็นเจ้าของจะ throw `CurrentTenantRequiredException`
+
 ---
 
 ## กรณีที่ 1: แยกเชิงตรรกะ (schema ร่วมกัน คอลัมน์ `TenantId`)

@@ -15,6 +15,22 @@ namespace Athenex.Whimclean.Multitenancy;
 /// </code>
 /// Scopes nest; disposing restores the previous tenant.
 /// </summary>
+/// <remarks>
+/// <para>
+/// <see cref="Begin" /> only has an effect where this class is the
+/// registered <see cref="ICurrentTenant{TTenantId}" />. A background
+/// service that runs inside a host whose
+/// <see cref="ICurrentTenant{TTenantId}" /> comes from HTTP tenant
+/// resolution does not see the scope: its reads return no tenant-owned
+/// rows and its tenant-owned writes are rejected.
+/// </para>
+/// <para>
+/// The scope follows the async flow, like any
+/// <see cref="AsyncLocal{T}" />. Begin and dispose it in the same method:
+/// a scope opened inside an async method that returns the token does not
+/// reach the caller. Dispose nested scopes in reverse order.
+/// </para>
+/// </remarks>
 public sealed class AmbientCurrentTenant<TTenantId> : ICurrentTenant<TTenantId>
     where TTenantId : notnull
 {
@@ -50,7 +66,8 @@ public sealed class AmbientCurrentTenant<TTenantId> : ICurrentTenant<TTenantId>
     /// <paramref name="tenantId" /> within the current async flow.
     /// Scopes nest; disposing restores whatever tenant (or none) was in
     /// effect before. The caller vouches for the tenant — no access
-    /// validation happens here.
+    /// validation happens here. Disposing the token more than once has no
+    /// further effect.
     /// </summary>
     /// <param name="tenantId">The tenant to establish; must not be null.</param>
     /// <returns>A token that ends the scope when disposed.</returns>
@@ -71,6 +88,17 @@ public sealed class AmbientCurrentTenant<TTenantId> : ICurrentTenant<TTenantId>
 
     private sealed class TenantScope(TenantHolder? previous) : IDisposable
     {
-        public void Dispose() => Current.Value = previous;
+        private bool disposed;
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            disposed = true;
+            Current.Value = previous;
+        }
     }
 }

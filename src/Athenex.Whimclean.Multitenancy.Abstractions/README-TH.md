@@ -50,6 +50,11 @@ public sealed class Order : IMultiTenant<Guid>
 - scope ซ้อนกันได้
 - การ dispose จะคืนค่า tenant ก่อนหน้า
 - ผู้เรียกเป็นผู้รับรอง tenant เอง เพราะจุดนี้ไม่มีการตรวจสอบสิทธิ์เข้าถึง
+- การ dispose scope ซ้ำจะไม่มีผลอะไรเพิ่ม
+
+scope ไหลไปตาม async flow ให้เรียก `Begin` และ dispose ใน method เดียวกัน scope ที่เปิดใน async method แล้ว return token ออกไปจะไม่ตามไปถึงผู้เรียก
+
+`Begin` มีผลเฉพาะเมื่อ `AmbientCurrentTenant<TTenantId>` เป็น `ICurrentTenant<TTenantId>` ที่ลงทะเบียนไว้ background service ที่รันใน API host ซึ่ง resolve tenant จาก HTTP จะไม่เห็น scope นี้ การอ่านจะไม่ได้ข้อมูลที่ tenant เป็นเจ้าของเลย และการเขียนข้อมูลที่ tenant เป็นเจ้าของจะ throw `CurrentTenantRequiredException`
 
 ## การตรวจสอบสิทธิ์เข้าถึงที่ผู้ใช้เป็นเจ้าของ
 
@@ -90,6 +95,6 @@ package นี้ยังกำหนด exception สองตัวสำห�
 | exception | สถานการณ์ |
 | --- | --- |
 | `CurrentTenantRequiredException` | กำลังจะบันทึกการเปลี่ยนแปลงที่ tenant เป็นเจ้าของ โดยยังไม่มี tenant ปัจจุบันที่กำหนดไว้ |
-| `TenantAccessViolationException` | การบันทึกจะเปลี่ยน record ที่ tenant อื่นเป็นเจ้าของ |
+| `TenantAccessViolationException` | การบันทึกจะเพิ่ม แก้ หรือลบ record ที่ `TenantId` ไม่ตรงกับ tenant ปัจจุบัน หรือจะแก้ `TenantId` ของ record (แม้จะแก้เป็น tenant ปัจจุบันก็ตาม) |
 
 Repository และคู่มือสถาปัตยกรรมฉบับเต็ม: https://github.com/athene-x/Whimclean
