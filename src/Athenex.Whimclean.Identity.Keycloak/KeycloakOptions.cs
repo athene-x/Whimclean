@@ -43,6 +43,16 @@ public sealed class KeycloakOptions
     public string RoleClaimType { get; set; } = "roles";
 
     /// <summary>
+    /// Whether to reject a token whose <c>typ</c> claim is present and is
+    /// not <c>Bearer</c>. Keycloak marks access tokens <c>Bearer</c> and
+    /// ID tokens <c>ID</c>, so this keeps an ID token issued to a client
+    /// that is also the audience from being accepted as an access token.
+    /// A token without the claim is accepted. Defaults to
+    /// <see langword="true" />.
+    /// </summary>
+    public bool RequireAccessTokenType { get; set; } = true;
+
+    /// <summary>
     /// Validates the options.
     /// </summary>
     /// <returns>

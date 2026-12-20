@@ -48,6 +48,7 @@ builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub"
 | `RequireHttpsMetadata` | `true` | Whether discovery must use HTTPS. |
 | `NameClaimType` | `preferred_username` | Claim used as the principal's name. |
 | `RoleClaimType` | `roles` | Claim used for roles. |
+| `RequireAccessTokenType` | `true` | Rejects a token whose `typ` claim is present and is not `Bearer`, such as an ID token (`typ: ID`) issued to a client that is also the audience. A token without `typ` is accepted. |
 
 ### What the registration does
 
@@ -56,6 +57,7 @@ The registration:
 - turns inbound claim mapping off, so `sub` stays `sub`;
 - pins the valid issuer to `Authority`, even when discovery runs against an internal `MetadataAddress`;
 - validates the audience;
+- rejects tokens whose `typ` claim is not `Bearer` (see `RequireAccessTokenType`), wrapping any `OnTokenValidated` event the application sets;
 - takes the name from `preferred_username` and roles from `roles`, both configurable through `NameClaimType` and `RoleClaimType`;
 - registers authorization services.
 
@@ -133,7 +135,7 @@ Every call returns a `Result` with one of the `KeycloakErrors` instead of throwi
 
 ### Behavior
 
-- Keycloak's response bodies are logged, never returned to callers.
+- Keycloak's response bodies are logged, cut to 1,024 characters, and never returned to callers. The log names the request path without its query string, so a searched email is not logged.
 - The service-account token is obtained with the client credentials grant.
 - The singleton `KeycloakAdminTokenProvider` caches the token and refreshes it thirty seconds before expiry.
 - When Keycloak rejects the cached token with 401 before it expires (a restart, a rotated key or client secret), the token is dropped and the request is sent once more with a new one.

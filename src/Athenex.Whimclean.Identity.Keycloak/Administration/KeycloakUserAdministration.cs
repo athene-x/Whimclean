@@ -11,7 +11,8 @@ namespace Athenex.Whimclean.Identity.Keycloak.Administration;
 
 /// <summary>
 /// <see cref="IKeycloakUserAdministration" /> over the Keycloak admin
-/// REST API. Failures are logged with the response body and returned as
+/// REST API. Failures are logged with the request path and the start of
+/// the response body, never the query string that carries an email, and returned as
 /// <see cref="KeycloakErrors" />; nothing from Keycloak reaches the
 /// caller's response.
 /// </summary>
@@ -32,7 +33,9 @@ public sealed class KeycloakUserAdministration(
 
     private readonly KeycloakAdminOptions _options = options.Value;
 
-    private string UsersUrl => $"admin/realms/{_options.Realm}/users";
+    private const int MaximumLoggedBodyLength = 1024;
+
+    private string UsersUrl => $"admin/realms/{Uri.EscapeDataString(_options.Realm)}/users";
 
     /// <inheritdoc />
     public async ValueTask<Result<KeycloakUserLookup>> FindUserByEmailAsync(
@@ -111,7 +114,7 @@ public sealed class KeycloakUserAdministration(
 
             if (string.IsNullOrWhiteSpace(subject))
             {
-                logger.LogError("Keycloak created user {Email} without a Location header.", email);
+                logger.LogError("Keycloak created a user without a Location header.");
                 return KeycloakErrors.Unavailable;
             }
 
@@ -402,12 +405,13 @@ public sealed class KeycloakUserAdministration(
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
+        // The path only: the query of a user search carries the email.
         logger.LogError(
-            "Keycloak admin request {Method} {Url} failed with status {StatusCode}: {Body}",
+            "Keycloak admin request {Method} {Path} failed with status {StatusCode}: {Body}",
             response.RequestMessage?.Method,
-            response.RequestMessage?.RequestUri,
+            response.RequestMessage?.RequestUri?.AbsolutePath,
             (int)response.StatusCode,
-            body);
+            body.Length > MaximumLoggedBodyLength ? body[..MaximumLoggedBodyLength] + "…" : body);
 
         return error ?? KeycloakErrors.Unavailable;
     }

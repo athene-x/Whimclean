@@ -84,10 +84,39 @@ public static class DependencyInjection
                 };
             });
 
+        if (options.RequireAccessTokenType)
+        {
+            // Post-configured so the check wraps events an application sets
+            // on the scheme itself.
+            services.PostConfigure<JwtBearerOptions>(
+                JwtBearerDefaults.AuthenticationScheme,
+                jwt =>
+                {
+                    jwt.Events ??= new JwtBearerEvents();
+                    var onTokenValidated = jwt.Events.OnTokenValidated;
+                    jwt.Events.OnTokenValidated = async context =>
+                    {
+                        var type = context.Principal?.FindFirst(TokenTypeClaim)?.Value;
+
+                        if (type is not null && !string.Equals(type, AccessTokenType, StringComparison.Ordinal))
+                        {
+                            context.Fail($"The token is a '{type}' token, not an access token.");
+                            return;
+                        }
+
+                        await onTokenValidated(context);
+                    };
+                });
+        }
+
         services.AddAuthorization();
 
         return services;
     }
+
+    private const string TokenTypeClaim = "typ";
+
+    private const string AccessTokenType = "Bearer";
 
     /// <summary>
     /// Registers the Keycloak admin client from the <c>KeycloakAdmin</c>

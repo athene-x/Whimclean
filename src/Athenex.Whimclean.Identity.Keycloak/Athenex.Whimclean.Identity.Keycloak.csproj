@@ -3,9 +3,9 @@
   <PropertyGroup>
     <Product>Athenex Whimclean Keycloak Identity</Product>
     <Title>Athenex Whimclean Keycloak Identity</Title>
-    <Description>Keycloak integration for Whimclean APIs: JWT bearer authentication with the claim conventions Keycloak tokens use, and an admin API client for provisioning users with a service account.</Description>
+    <Description>Keycloak integration for ASP.NET Core APIs: JWT bearer authentication with the claim conventions Keycloak tokens use, and an admin API client for provisioning users with a service account.</Description>
     <PackageTags>keycloak;authentication;jwt;oidc;identity;user-provisioning</PackageTags>
-    <PackageReleaseNotes>2.2.0: references a fixed Microsoft.Bcl.Cryptography directly, so applications no longer inherit the version flagged by GHSA-jhxf-6qff-p2jg (NU1903) through JwtBearer. Adds a net11.0 build alongside net10.0.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: SendPasswordSetupEmailAsync rejects a return path that does not start with a single '/', or that would move the link to another host (such as @evil.example or //evil.example), with the new KeycloakErrors.InvalidReturnPath. Adds KeycloakOptions.RequireAccessTokenType, on by default: a token whose typ claim is present and not Bearer, such as an ID token, is rejected. Authority, MetadataAddress and BaseUrl must be http or https URLs, so a URL missing its scheme fails at startup; PasswordSetupRedirectUrl may still use an app's own scheme but not a file path. Timeouts and non-JSON answers now return Unavailable instead of throwing, and a cached admin token Keycloak rejects with 401 is replaced and the request sent once more. Failure logs no longer include the search query or the email, and cut long response bodies. The realm name is escaped in request paths.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

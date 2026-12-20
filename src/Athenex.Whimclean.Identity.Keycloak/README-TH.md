@@ -48,6 +48,7 @@ builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub"
 | `RequireHttpsMetadata` | `true` | discovery ต้องใช้ HTTPS หรือไม่ |
 | `NameClaimType` | `preferred_username` | claim ที่ใช้เป็นชื่อของ principal |
 | `RoleClaimType` | `roles` | claim ที่ใช้เป็น role |
+| `RequireAccessTokenType` | `true` | ปฏิเสธ token ที่มี claim `typ` และค่าไม่ใช่ `Bearer` เช่น ID token (`typ: ID`) ที่ออกให้ client ซึ่งเป็น audience ด้วย token ที่ไม่มี `typ` ยังผ่าน |
 
 ### สิ่งที่การลงทะเบียนทำ
 
@@ -56,6 +57,7 @@ builder.Services.AddClaimsCurrentUser<Guid>(options => options.ClaimType = "sub"
 - ปิด inbound claim mapping เพื่อให้ `sub` ยังคงเป็น `sub`
 - ตรึง issuer ที่ถูกต้องไว้ที่ `Authority` แม้ discovery จะทำงานกับ `MetadataAddress` ภายใน
 - ตรวจ audience
+- ปฏิเสธ token ที่ claim `typ` ไม่ใช่ `Bearer` (ดู `RequireAccessTokenType`) โดยครอบ event `OnTokenValidated` ที่แอปตั้งไว้ด้วย
 - ใช้ชื่อจาก `preferred_username` และ role จาก `roles` ปรับได้ทั้งคู่ผ่าน `NameClaimType` และ `RoleClaimType`
 - ลงทะเบียน authorization service
 
@@ -133,7 +135,7 @@ client ต้องมี service-account role `manage-users` และ `view-us
 
 ### พฤติกรรม
 
-- ระบบบันทึก response body จาก Keycloak ลง log เท่านั้น ไม่ส่งกลับให้ผู้เรียกเลย
+- ระบบบันทึก response body จาก Keycloak ลง log โดยตัดไว้ที่ 1,024 ตัวอักษร และไม่ส่งกลับให้ผู้เรียกเลย log ระบุ path ของ request โดยไม่มี query string จึงไม่บันทึก email ที่ค้นหา
 - token ของ service account ได้มาด้วย client credentials grant
 - `KeycloakAdminTokenProvider` แบบ singleton เก็บ token ไว้ใน cache และต่ออายุก่อนหมดอายุสามสิบวินาที
 - เมื่อ Keycloak ปฏิเสธ token ใน cache ด้วย 401 ก่อนหมดอายุ (เช่น restart หรือหมุน key หรือ client secret) ระบบจะทิ้ง token นั้นแล้วส่ง request ซ้ำอีกหนึ่งครั้งด้วย token ใหม่

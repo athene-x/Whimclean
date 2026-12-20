@@ -221,6 +221,49 @@ public sealed class KeycloakUserAdministrationTests
     }
 
     [Fact]
+    public async Task AFailedSearch_LogsThePathWithoutTheEmailAndCutsALongBody()
+    {
+        var handler = new StubHandler();
+        var logger = new CapturingLogger<KeycloakUserAdministration>();
+        var client = new KeycloakUserAdministration(
+            new HttpClient(handler) { BaseAddress = new Uri("http://keycloak:8080/") },
+            Microsoft.Extensions.Options.Options.Create(Options),
+            new KeycloakAdminTokenProvider(
+                Microsoft.Extensions.Options.Options.Create(Options),
+                new MutableTimeProvider(DateTimeOffset.UtcNow)),
+            logger);
+        handler.Enqueue(request => new HttpResponseMessage(HttpStatusCode.BadGateway)
+        {
+            RequestMessage = request,
+            Content = new StringContent(new string('x', 5000))
+        });
+
+        await client.FindUserByEmailAsync("secret.person@example.com");
+
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("/admin/realms/app/users", message);
+        Assert.DoesNotContain("secret.person", message);
+        Assert.True(message.Length < 2000);
+    }
+
+    [Fact]
+    public async Task TheRealm_IsEscapedInThePath()
+    {
+        var (client, handler) = Create(new KeycloakAdminOptions
+        {
+            BaseUrl = Options.BaseUrl,
+            Realm = "my realm",
+            ClientId = Options.ClientId,
+            ClientSecret = Options.ClientSecret
+        });
+        handler.Enqueue(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        await client.DeleteUserAsync("u1");
+
+        Assert.Equal("/admin/realms/my%20realm/users/u1", Assert.Single(handler.Requests).RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
     public async Task SetUserEnabledAsync_ReadsThenWritesTheUser()
     {
         var (client, handler) = Create();

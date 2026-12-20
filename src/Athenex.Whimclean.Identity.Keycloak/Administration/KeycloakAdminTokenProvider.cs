@@ -100,7 +100,7 @@ public sealed class KeycloakAdminTokenProvider(
         CancellationToken cancellationToken)
     {
         using var response = await httpClient.PostAsync(
-            $"realms/{_options.Realm}/protocol/openid-connect/token",
+            $"realms/{Uri.EscapeDataString(_options.Realm)}/protocol/openid-connect/token",
             new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["grant_type"] = "client_credentials",
