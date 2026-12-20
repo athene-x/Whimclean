@@ -154,7 +154,7 @@ soft delete ไม่ cascade แถวยังอยู่ในตารา�
 
 - dependent ไม่ถูกแตะและยังมองเห็นอยู่ ไม่ว่าจะโหลดมาหรือไม่ `Restore` จึงได้ principal กลับมาพร้อม dependent ทั้งหมด
 - ถ้าต้องการลบ dependent ด้วย ให้ `Remove` แต่ละตัวเอง dependent ที่ตั้ง soft delete จะถูก soft delete ตัวอื่นจะถูกลบจริง
-- `HardDelete` และ `Remove` ของ type ที่ไม่ได้ตั้ง `HasSoftDelete()` ยัง cascade อยู่ โดยเกิดตอนบันทึก การลบที่ cascade เกิดภายในการบันทึกหลัง `ValidateApplicationWrites` hook นั้นจึงไม่เห็น
+- `HardDelete` และ `Remove` ของ type ที่ไม่ได้ตั้ง `HasSoftDelete()` ยัง cascade ไปยัง dependent ที่ track อยู่ โดยเกิดตอนบันทึก cascade นี้ทำงานก่อน `ValidateInfrastructureWrites` และ `ValidateApplicationWrites` hook ทั้งสองจึงเห็นการลบที่ cascade ส่วน cascade ฝั่งฐานข้อมูลของแถวที่ไม่ได้โหลดมา hook มองไม่เห็น
 - owned type (`OwnsOne`, `OwnsMany` ทั้งแบบมีและไม่มี `ToJson`) เป็นส่วนหนึ่งของเจ้าของ ระบบจึงเก็บไว้กับแถวที่ soft delete
 
 ถ้าต้องการนำเข้าแถวที่ลบไปแล้ว ให้เพิ่มแถวด้วย `Add` แล้วตั้ง `dbContext.Entry(order).Property(SoftDeleteNames.IsDeleted).CurrentValue = true;` ก่อนบันทึก ถ้าแถวไม่มี `DeletedAt` การบันทึกครั้งนั้นจะเขียน `DeletedAt`/`DeletedBy` ให้ ถ้าการนำเข้าใส่ `DeletedAt` มาด้วย การบันทึกจะคงค่าประทับการลบที่ใส่มา การนำเข้าจึงรักษาข้อมูลในอดีตไว้ได้

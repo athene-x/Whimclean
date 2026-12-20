@@ -55,7 +55,9 @@ public abstract class AuditableDbContext<TUserId, TActor>
     /// to <see cref="CascadeTiming.OnSaveChanges" />, so removing a
     /// soft-deletable entity does not delete its tracked dependents: the
     /// cascade is decided at save time, after the removal has become a
-    /// soft delete.
+    /// soft delete and before <see cref="ValidateInfrastructureWrites" />
+    /// and <see cref="ValidateApplicationWrites" />, which therefore see
+    /// the cascaded deletes.
     /// </summary>
     /// <param name="options">EF Core options for the concrete context.</param>
     /// <param name="timeProvider">
@@ -236,6 +238,12 @@ public abstract class AuditableDbContext<TUserId, TActor>
         var userId = RequireCurrentUserForWrites(changedEntries.Length > 0);
 
         ConvertRemovalsToSoftDeletes(changedEntries);
+
+        // Run the cascade now, after the removals became soft deletes (so
+        // they cascade nothing) and before the hooks, so that the
+        // validation hooks see every row the save will delete.
+        ChangeTracker.CascadeChanges();
+
         ValidateInfrastructureWrites();
         ValidateApplicationWrites();
         ApplyStamps(changedEntries, userId);
@@ -326,8 +334,9 @@ public abstract class AuditableDbContext<TUserId, TActor>
 
     /// <summary>
     /// Infrastructure hook that inspects the tracked changes before audit
-    /// stamping and save; throw to abort the commit (the multitenancy
-    /// context enforces tenant ownership here). A no-op by default.
+    /// stamping and save, tracked cascade deletes included; throw to
+    /// abort the commit (the multitenancy context enforces tenant
+    /// ownership here). A no-op by default.
     /// </summary>
     protected virtual void ValidateInfrastructureWrites()
     {
@@ -335,8 +344,8 @@ public abstract class AuditableDbContext<TUserId, TActor>
 
     /// <summary>
     /// Application-level hook that inspects the tracked changes before
-    /// audit stamping and save; throw to abort the commit. A no-op by
-    /// default.
+    /// audit stamping and save, tracked cascade deletes included; throw
+    /// to abort the commit. A no-op by default.
     /// </summary>
     protected virtual void ValidateApplicationWrites()
     {

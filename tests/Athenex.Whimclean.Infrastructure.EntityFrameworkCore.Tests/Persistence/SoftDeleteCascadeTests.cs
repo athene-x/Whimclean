@@ -104,6 +104,19 @@ public sealed class SoftDeleteCascadeTests : IDisposable
         Assert.Equal(0, await verification.Lines.CountAsync());
     }
 
+    [Fact]
+    public async Task HardDelete_LetsTheValidationHooksSeeTheCascadedDeletes()
+    {
+        await SeedAsync();
+
+        await using var context = CreateContext();
+        var order = await context.Orders.Include(o => o.Lines).SingleAsync();
+        context.HardDelete(order);
+        await context.SaveChangesAsync();
+
+        Assert.Equal(2, context.DeletedLinesSeenByValidation);
+    }
+
     private async Task<Guid> SeedAsync()
     {
         await using var context = CreateContext();
@@ -132,6 +145,12 @@ public sealed class SoftDeleteCascadeTests : IDisposable
         public DbSet<Order> Orders => Set<Order>();
         public DbSet<OrderLine> Lines => Set<OrderLine>();
         public DbSet<OrderNote> Notes => Set<OrderNote>();
+
+        public int DeletedLinesSeenByValidation { get; private set; }
+
+        protected override void ValidateApplicationWrites() =>
+            DeletedLinesSeenByValidation = ChangeTracker.Entries<OrderLine>()
+                .Count(entry => entry.State == EntityState.Deleted);
 
         protected override void ConfigureModel(ModelBuilder modelBuilder)
         {

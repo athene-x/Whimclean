@@ -156,7 +156,7 @@ A soft delete does not cascade. The row stays in the table, so database cascades
 
 - Dependents stay untouched and visible, whether or not they were loaded, so `Restore` brings the principal back with all of them.
 - To delete dependents too, `Remove` each of them yourself. A soft-deletable dependent is then soft-deleted, any other is deleted.
-- `HardDelete` and the `Remove` of a type without `HasSoftDelete()` still cascade, at save time. The cascaded deletes happen inside the save, after `ValidateApplicationWrites`, so that hook does not see them.
+- `HardDelete` and the `Remove` of a type without `HasSoftDelete()` still cascade to tracked dependents, at save time. The cascade runs before `ValidateInfrastructureWrites` and `ValidateApplicationWrites`, so both hooks see the cascaded deletes. Database cascades of rows that are not loaded stay out of their sight.
 - Owned types (`OwnsOne`, `OwnsMany`, with or without `ToJson`) are part of their owner and are kept with the soft-deleted row.
 
 To import rows that are already deleted, add them with `Add` and set `dbContext.Entry(row).Property(SoftDeleteNames.IsDeleted).CurrentValue = true` before saving. When the row has no `DeletedAt`, that save writes `DeletedAt`/`DeletedBy`. When the import supplies `DeletedAt`, the save keeps the supplied delete stamps, so an import preserves history.

@@ -352,6 +352,43 @@ public sealed class MultiTenantDbContextTests
     }
 
     [Fact]
+    public async Task SaveChangesAsync_RejectsCascadingToAForeignTrackedDependent()
+    {
+        var databaseRoot = new InMemoryDatabaseRoot();
+        var tenantOneId = Guid.NewGuid();
+        var tenantTwoId = Guid.NewGuid();
+        var parentId = Guid.NewGuid();
+
+        await using (var seedContext = CreateContext(databaseRoot, tenantOneId))
+        {
+            seedContext.Parents.Add(new TenantParent(parentId, tenantOneId));
+            await seedContext.SaveChangesAsync();
+        }
+
+        await using (var foreignContext = CreateContext(databaseRoot, tenantTwoId))
+        {
+            foreignContext.Children.Add(
+                new TenantChild(Guid.NewGuid(), tenantTwoId, parentId));
+            await foreignContext.SaveChangesAsync();
+        }
+
+        await using (var context = CreateContext(databaseRoot, tenantOneId))
+        {
+            var parent = await context.Parents.SingleAsync();
+            await context.Children
+                .IgnoreQueryFilters([QueryFilterNames.Tenant])
+                .LoadAsync();
+            context.Parents.Remove(parent);
+
+            await Assert.ThrowsAsync<TenantAccessViolationException>(
+                () => context.SaveChangesAsync());
+        }
+
+        await using var verification = CreateContext(databaseRoot, tenantTwoId);
+        Assert.Single(await verification.Children.ToArrayAsync());
+    }
+
+    [Fact]
     public async Task SaveChangesAsync_WithoutCurrentTenant_AcceptsNonTenantWrites()
     {
         await using var context = CreateContext(
@@ -450,6 +487,10 @@ public sealed class MultiTenantDbContextTests
 
         public DbSet<GlobalSetting> Settings => Set<GlobalSetting>();
 
+        public DbSet<TenantParent> Parents => Set<TenantParent>();
+
+        public DbSet<TenantChild> Children => Set<TenantChild>();
+
         protected override void ConfigureModel(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<TenantAggregate>(builder =>
@@ -462,6 +503,11 @@ public sealed class MultiTenantDbContextTests
             });
             modelBuilder.Entity<PlainRecord>();
             modelBuilder.Entity<GlobalSetting>();
+            modelBuilder.Entity<TenantParent>()
+                .HasMany(parent => parent.Children)
+                .WithOne()
+                .HasForeignKey(child => child.ParentId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 
@@ -502,6 +548,25 @@ public sealed class MultiTenantDbContextTests
         public Guid TenantId { get; set; } = tenantId;
 
         public string? Name { get; set; }
+    }
+
+    private sealed class TenantParent(Guid id, Guid tenantId) : IMultiTenant<Guid>
+    {
+        public Guid Id { get; init; } = id;
+
+        public Guid TenantId { get; init; } = tenantId;
+
+        public List<TenantChild> Children { get; } = [];
+    }
+
+    private sealed class TenantChild(Guid id, Guid tenantId, Guid parentId)
+        : IMultiTenant<Guid>
+    {
+        public Guid Id { get; init; } = id;
+
+        public Guid TenantId { get; init; } = tenantId;
+
+        public Guid ParentId { get; init; } = parentId;
     }
 
     private sealed class GlobalSetting
