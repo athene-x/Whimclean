@@ -37,30 +37,54 @@ namespace Athenex.Whimclean.Infrastructure.EntityFrameworkCore.Persistence;
 /// annotation is not visible at runtime); the update and delete actors
 /// are always nullable.
 /// </typeparam>
-/// <param name="options">EF Core options for the concrete context.</param>
-/// <param name="timeProvider">
-/// Clock supplying the UTC audit timestamps.
-/// </param>
-/// <param name="currentUser">
-/// Source of the user every write is attributed to.
-/// </param>
-/// <param name="auditActorResolver">
-/// Maps the current user id to the stored actor value.
-/// </param>
-/// <param name="domainEventDispatcher">
-/// Receives the queued domain events after a successful save.
-/// </param>
-public abstract class AuditableDbContext<TUserId, TActor>(
-    DbContextOptions options,
-    TimeProvider timeProvider,
-    ICurrentUser<TUserId> currentUser,
-    IAuditActorResolver<TUserId, TActor> auditActorResolver,
-    IDomainEventDispatcher domainEventDispatcher)
-    : DbContext(options), IUnitOfWork
+public abstract class AuditableDbContext<TUserId, TActor>
+    : DbContext, IUnitOfWork
     where TUserId : notnull
 {
+    private readonly TimeProvider timeProvider;
+    private readonly ICurrentUser<TUserId> currentUser;
+    private readonly IAuditActorResolver<TUserId, TActor> auditActorResolver;
+    private readonly IDomainEventDispatcher domainEventDispatcher;
+
     private readonly HashSet<object> _hardDeletes =
         new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// Creates the context. It sets
+    /// <see cref="Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.CascadeDeleteTiming" />
+    /// to <see cref="CascadeTiming.OnSaveChanges" />, so removing a
+    /// soft-deletable entity does not delete its tracked dependents: the
+    /// cascade is decided at save time, after the removal has become a
+    /// soft delete.
+    /// </summary>
+    /// <param name="options">EF Core options for the concrete context.</param>
+    /// <param name="timeProvider">
+    /// Clock supplying the UTC audit timestamps.
+    /// </param>
+    /// <param name="currentUser">
+    /// Source of the user every write is attributed to.
+    /// </param>
+    /// <param name="auditActorResolver">
+    /// Maps the current user id to the stored actor value.
+    /// </param>
+    /// <param name="domainEventDispatcher">
+    /// Receives the queued domain events after a successful save.
+    /// </param>
+    public AuditableDbContext(
+        DbContextOptions options,
+        TimeProvider timeProvider,
+        ICurrentUser<TUserId> currentUser,
+        IAuditActorResolver<TUserId, TActor> auditActorResolver,
+        IDomainEventDispatcher domainEventDispatcher)
+        : base(options)
+    {
+        this.timeProvider = timeProvider;
+        this.currentUser = currentUser;
+        this.auditActorResolver = auditActorResolver;
+        this.domainEventDispatcher = domainEventDispatcher;
+
+        ChangeTracker.CascadeDeleteTiming = CascadeTiming.OnSaveChanges;
+    }
 
     /// <summary>
     /// Persists all pending changes and then dispatches the queued domain

@@ -150,11 +150,11 @@ member ของ context สำหรับ soft delete:
 
 soft delete บน type ที่เรียก `HasAuditStamps()` ด้วย จะอัปเดต `UpdatedAt`/`UpdatedBy` ไปพร้อมกัน
 
-แถวยังอยู่ในตาราง cascade ของฐานข้อมูลจึงไม่ทำงานเลย:
+soft delete ไม่ cascade แถวยังอยู่ในตาราง cascade ของฐานข้อมูลจึงไม่ทำงาน และ context ตั้ง `ChangeTracker.CascadeDeleteTiming` เป็น `OnSaveChanges` ไว้ EF Core จึงไม่ cascade เช่นกัน:
 
-- ระบบ soft delete dependent ที่ track อยู่ใน context เดียวกันตาม principal ไปด้วย หรือลบจริงถ้า type นั้นไม่ได้ตั้ง `HasSoftDelete()`
-- ระบบไม่แตะ dependent ที่ไม่ได้โหลดมา และ dependent นั้นยังมองเห็นอยู่
-- ให้โหลดลูกที่ต้องการให้หายไปด้วย ก่อนเรียก `Remove`
+- dependent ไม่ถูกแตะและยังมองเห็นอยู่ ไม่ว่าจะโหลดมาหรือไม่ `Restore` จึงได้ principal กลับมาพร้อม dependent ทั้งหมด
+- ถ้าต้องการลบ dependent ด้วย ให้ `Remove` แต่ละตัวเอง dependent ที่ตั้ง soft delete จะถูก soft delete ตัวอื่นจะถูกลบจริง
+- `HardDelete` และ `Remove` ของ type ที่ไม่ได้ตั้ง `HasSoftDelete()` ยัง cascade อยู่ โดยเกิดตอนบันทึก การลบที่ cascade เกิดภายในการบันทึกหลัง `ValidateApplicationWrites` hook นั้นจึงไม่เห็น
 - owned type (`OwnsOne`, `OwnsMany` ทั้งแบบมีและไม่มี `ToJson`) เป็นส่วนหนึ่งของเจ้าของ ระบบจึงเก็บไว้กับแถวที่ soft delete
 
 ถ้าต้องการนำเข้าแถวที่ลบไปแล้ว ให้เพิ่มแถวด้วย `Add` แล้วตั้ง `dbContext.Entry(order).Property(SoftDeleteNames.IsDeleted).CurrentValue = true;` ก่อนบันทึก ถ้าแถวไม่มี `DeletedAt` การบันทึกครั้งนั้นจะเขียน `DeletedAt`/`DeletedBy` ให้ ถ้าการนำเข้าใส่ `DeletedAt` มาด้วย การบันทึกจะคงค่าประทับการลบที่ใส่มา การนำเข้าจึงรักษาข้อมูลในอดีตไว้ได้

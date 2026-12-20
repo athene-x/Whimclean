@@ -152,11 +152,11 @@ The context members for soft deletion:
 
 A soft delete on a type that also has audit stamps updates `UpdatedAt`/`UpdatedBy` as well.
 
-Because the row stays in the table, database cascades never fire:
+A soft delete does not cascade. The row stays in the table, so database cascades never fire, and the context sets `ChangeTracker.CascadeDeleteTiming` to `OnSaveChanges` so EF Core does not cascade either:
 
-- Dependents that are tracked in the same context are soft-deleted along with their principal, or deleted for types without `HasSoftDelete()`.
-- Dependents that were not loaded stay untouched and visible.
-- Load the children you expect to disappear before calling `Remove`.
+- Dependents stay untouched and visible, whether or not they were loaded, so `Restore` brings the principal back with all of them.
+- To delete dependents too, `Remove` each of them yourself. A soft-deletable dependent is then soft-deleted, any other is deleted.
+- `HardDelete` and the `Remove` of a type without `HasSoftDelete()` still cascade, at save time. The cascaded deletes happen inside the save, after `ValidateApplicationWrites`, so that hook does not see them.
 - Owned types (`OwnsOne`, `OwnsMany`, with or without `ToJson`) are part of their owner and are kept with the soft-deleted row.
 
 To import rows that are already deleted, add them with `Add` and set `dbContext.Entry(row).Property(SoftDeleteNames.IsDeleted).CurrentValue = true` before saving. When the row has no `DeletedAt`, that save writes `DeletedAt`/`DeletedBy`. When the import supplies `DeletedAt`, the save keeps the supplied delete stamps, so an import preserves history.
