@@ -52,7 +52,7 @@ services.AddSmtpEmailSender(options =>
 | Setting | ค่าเริ่มต้น | ความหมาย |
 | --- | --- | --- |
 | `Host` | ไม่มี ต้องระบุ | host name ของ SMTP server |
-| `Port` | 587 | port ของ SMTP server ต้องเป็น TCP port ที่ถูกต้อง |
+| `Port` | 587 | port ของ SMTP server ต้องเป็น TCP port ที่ถูกต้อง port 465 (implicit TLS) ใช้ไม่ได้ ดูด้านล่าง |
 | `From` | ไม่มี ต้องระบุ | address ผู้ส่ง ใช้เมื่อข้อความไม่ได้ระบุผู้ส่งเอง |
 | `FromName` | ไม่มี | ชื่อที่แสดงคู่กับ `From` |
 | `User` | ไม่มี | user name สำหรับ authentication ถ้าไม่ตั้งค่า ระบบจะไม่ส่ง credential |
@@ -62,7 +62,7 @@ services.AddSmtpEmailSender(options =>
 
 `Validate()` ล้มเหลวพร้อมข้อความที่ระบุชื่อ setting เมื่อ:
 
-- ไม่มี `Host` หรือ `From`
+- ไม่มี `Host` หรือ `From` หรือ `From` ไม่ใช่ email address ที่ถูกต้อง
 - `Port` ไม่ใช่ TCP port ที่ถูกต้อง
 - `TimeoutSeconds` ไม่เป็นค่าบวก
 
@@ -72,11 +72,12 @@ services.AddSmtpEmailSender(options =>
 
 - ข้อความที่มี body ทั้งสองแบบ ส่งเป็น plain text พร้อม HTML alternate view ข้อความที่มี body เดียว ส่งตามที่เป็น
 - `From` บนข้อความมีผลเหนือผู้ส่งที่ตั้งค่าไว้
-- `ReplyTo`, CC, BCC และไฟล์แนบ map ตรงตัว ไฟล์แนบคง content type ที่ประกาศไว้
+- `ReplyTo`, CC, BCC และไฟล์แนบ map ตรงตัว ไฟล์แนบคง content type ที่ประกาศไว้ และระบุชื่อไฟล์ทั้งใน `Content-Type` และ `Content-Disposition`
 
 **การเชื่อมต่อ**
 
 - `EnableSsl` เจรจา STARTTLS และเปิดอยู่โดยค่าเริ่มต้น
+- `System.Net.Mail` ไม่รองรับ implicit TLS server ที่เชื่อมต่อผ่าน port 465 จะรอ TLS handshake ที่ client ไม่เคยเริ่ม การส่งจึงล้มเมื่อหมด timeout ให้ใช้ submission port ของ server ซึ่งปกติคือ 587 คู่กับ STARTTLS
 - ระบบส่ง credential เฉพาะเมื่อตั้งค่า `User`
 - การส่งแต่ละครั้งสร้าง `SmtpClient` ใหม่ พร้อม timeout ที่ตั้งค่าไว้
 

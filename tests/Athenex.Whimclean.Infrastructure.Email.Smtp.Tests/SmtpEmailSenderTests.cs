@@ -40,6 +40,7 @@ public sealed class SmtpEmailSenderTests
         Assert.Single(mail.AlternateViews);
         var attachment = Assert.Single(mail.Attachments);
         Assert.Equal("a.txt", attachment.Name);
+        Assert.Equal("a.txt", attachment.ContentDisposition!.FileName);
         Assert.Equal(MediaTypeNames.Text.Plain, attachment.ContentType.MediaType);
     }
 
@@ -63,6 +64,7 @@ public sealed class SmtpEmailSenderTests
     [InlineData("h", 0, "from@example.com", 30, "Port")]
     [InlineData("h", 587, " ", 30, "From")]
     [InlineData("h", 587, "from@example.com", 0, "Timeout")]
+    [InlineData("h", 587, "not an address", 30, "From must be a valid email address")]
     public void Validate_NamesTheOffendingSetting(string host, int port, string from, int timeout, string expected)
     {
         var options = new SmtpEmailOptions { Host = host, Port = port, From = from, TimeoutSeconds = timeout };

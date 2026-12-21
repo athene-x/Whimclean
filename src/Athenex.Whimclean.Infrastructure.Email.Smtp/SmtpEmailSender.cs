@@ -89,10 +89,14 @@ public sealed class SmtpEmailSender(IOptions<SmtpEmailOptions> options) : IEmail
 
         foreach (var attachment in message.Attachments)
         {
-            mail.Attachments.Add(new Attachment(
+            // The constructor names the file only in Content-Type; mail
+            // clients read the name from Content-Disposition.
+            var mailAttachment = new Attachment(
                 AsStream(attachment.Content),
                 attachment.FileName,
-                attachment.ContentType));
+                attachment.ContentType);
+            mailAttachment.ContentDisposition!.FileName = attachment.FileName;
+            mail.Attachments.Add(mailAttachment);
         }
 
         return mail;

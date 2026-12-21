@@ -1,3 +1,5 @@
+using System.Net.Mail;
+
 namespace Athenex.Whimclean.Infrastructure.Email.Smtp;
 
 /// <summary>
@@ -11,7 +13,11 @@ public sealed class SmtpEmailOptions
     /// <summary>SMTP server host name.</summary>
     public string Host { get; set; } = string.Empty;
 
-    /// <summary>SMTP server port. Defaults to 587.</summary>
+    /// <summary>
+    /// SMTP server port. Defaults to 587. The sender negotiates STARTTLS
+    /// and cannot use implicit TLS, so a server that only offers TLS on
+    /// port 465 does not work; use its submission port 587.
+    /// </summary>
     public int Port { get; set; } = 587;
 
     /// <summary>
@@ -59,6 +65,11 @@ public sealed class SmtpEmailOptions
         if (string.IsNullOrWhiteSpace(From))
         {
             return $"{SectionName}:From is required.";
+        }
+
+        if (!MailAddress.TryCreate(From, FromName, out _))
+        {
+            return $"{SectionName}:From must be a valid email address.";
         }
 
         if (TimeoutSeconds <= 0)

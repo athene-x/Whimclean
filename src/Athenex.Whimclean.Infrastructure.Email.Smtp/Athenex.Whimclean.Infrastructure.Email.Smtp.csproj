@@ -3,9 +3,9 @@
   <PropertyGroup>
     <Product>Athenex Whimclean SMTP Email</Product>
     <Title>Athenex Whimclean SMTP Email</Title>
-    <Description>SMTP implementation of the Whimclean IEmailSender contract over System.Net.Mail, with validated options for host, port, credentials, TLS and sender.</Description>
+    <Description>SMTP implementation of the application's IEmailSender contract over System.Net.Mail, with validated options for host, port, credentials, TLS and sender.</Description>
     <PackageTags>email;smtp;infrastructure</PackageTags>
-    <PackageReleaseNotes>2.2.0: adds AddSmtpEmailSender(IConfiguration), which binds the options from the Email section (or the section named) and validates them when the host starts. Adds a net11.0 build alongside net10.0.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0: attachments name their file in Content-Disposition as well as Content-Type, so mail clients show the file name. Validate() rejects a From that is not a valid email address, so it fails at startup instead of at the first send. Docs state that port 465 (implicit TLS) is not supported.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>
