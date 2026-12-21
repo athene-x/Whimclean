@@ -28,9 +28,9 @@ services.AddHttpAuditRequestContext();
 
 `HttpAuditRequestContext` อ่านค่าต่อไปนี้:
 
-- ชื่อผู้กระทำ เมื่อ principal ยืนยันตัวตนแล้ว โดยอ่านจาก claim `name` ก่อน ถัดมาคือ `email` แล้วจึงเป็นชื่อของ identity
-- correlation id โดยอ่านจาก `X-Correlation-Id` (`HttpAuditRequestContext.CorrelationHeader`) ก่อน ถัดมาคือ `X-Request-Id` (`HttpAuditRequestContext.RequestIdHeader`) แล้วจึงเป็น trace identifier ของ request
-- remote address และ header `User-Agent`
+- ชื่อผู้กระทำ เมื่อ principal ยืนยันตัวตนแล้ว โดยอ่านจาก claim `name` ก่อน ถัดมาคือ `email` ถัดมาคือ `ClaimTypes.Email` (ชื่อที่ `email` กลายเป็นเมื่อ scheme map inbound claim) แล้วจึงเป็นชื่อของ identity
+- correlation id โดยอ่านจาก `X-Correlation-Id` (`HttpAuditRequestContext.CorrelationHeader`) ก่อน ถัดมาคือ `X-Request-Id` (`HttpAuditRequestContext.RequestIdHeader`) แล้วจึงเป็น trace identifier ของ request ค่า header ที่ไม่ใช่ ASCII ที่พิมพ์ได้และไม่มีช่องว่างจะถูกข้าม
+- remote address และ header `User-Agent` client IPv4 ที่ server รับมาผ่าน IPv6 (`::ffff:203.0.113.5` ซึ่งพบบ่อยเมื่อ Kestrel ฟังที่ `[::]`) จะบันทึกเป็น IPv4 (`203.0.113.5`)
 
 ## พฤติกรรม
 

@@ -28,9 +28,9 @@ services.AddHttpAuditRequestContext();
 
 `HttpAuditRequestContext` reads:
 
-- The actor name, when the principal is authenticated. It comes from the `name` claim, then `email`, then the identity name.
-- The correlation id. It comes from `X-Correlation-Id` (`HttpAuditRequestContext.CorrelationHeader`), then `X-Request-Id` (`HttpAuditRequestContext.RequestIdHeader`), then the request trace identifier.
-- The remote address and the `User-Agent` header.
+- The actor name, when the principal is authenticated. It comes from the `name` claim, then `email`, then `ClaimTypes.Email` (what `email` becomes when the scheme maps inbound claims), then the identity name.
+- The correlation id. It comes from `X-Correlation-Id` (`HttpAuditRequestContext.CorrelationHeader`), then `X-Request-Id` (`HttpAuditRequestContext.RequestIdHeader`), then the request trace identifier. A header value that is not printable ASCII without spaces is skipped.
+- The remote address and the `User-Agent` header. An IPv4 client the server received over IPv6 (`::ffff:203.0.113.5`, common when Kestrel listens on `[::]`) is recorded as IPv4 (`203.0.113.5`).
 
 ## Behavior
 

@@ -53,6 +53,43 @@ public sealed class HttpAuditRequestContextTests
     }
 
     [Fact]
+    public void WritesAnIPv4ClientReceivedOverIPv6AsIPv4()
+    {
+        var http = new DefaultHttpContext();
+        http.Connection.RemoteIpAddress = IPAddress.Parse("::ffff:203.0.113.5");
+
+        Assert.Equal("203.0.113.5", new HttpAuditRequestContext(new HttpContextAccessor { HttpContext = http }).IpAddress);
+
+        http.Connection.RemoteIpAddress = IPAddress.Parse("2001:db8::1");
+
+        Assert.Equal("2001:db8::1", new HttpAuditRequestContext(new HttpContextAccessor { HttpContext = http }).IpAddress);
+    }
+
+    [Theory]
+    [InlineData("bad value")]
+    [InlineData("ค่า")]
+    [InlineData("a\tb")]
+    public void SkipsACorrelationHeaderThatIsNotPrintableAscii(string value)
+    {
+        var http = new DefaultHttpContext { TraceIdentifier = "trace-1" };
+        http.Request.Headers["X-Correlation-Id"] = value;
+        http.Request.Headers["X-Request-Id"] = "req-1";
+
+        Assert.Equal("req-1", new HttpAuditRequestContext(new HttpContextAccessor { HttpContext = http }).CorrelationId);
+    }
+
+    [Fact]
+    public void ReadsTheMappedEmailClaim()
+    {
+        var http = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Email, "b@example.com")], "test"))
+        };
+
+        Assert.Equal("b@example.com", new HttpAuditRequestContext(new HttpContextAccessor { HttpContext = http }).ActorName);
+    }
+
+    [Fact]
     public void IsEmptyOutsideARequest()
     {
         var context = new HttpAuditRequestContext(new HttpContextAccessor { HttpContext = null });
