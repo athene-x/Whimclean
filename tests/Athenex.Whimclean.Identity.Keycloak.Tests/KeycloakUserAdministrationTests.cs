@@ -186,7 +186,7 @@ public sealed class KeycloakUserAdministrationTests
         var (client, handler) = Create();
         handler.Enqueue(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new StringContent("<html>proxy error</html>", System.Text.Encoding.UTF8, "application/json")
+            Content = new StringContent("<html>proxy error</html>", System.Text.Encoding.UTF8, "text/html")
         });
 
         var result = await client.FindUserByEmailAsync("a@example.com");

@@ -250,8 +250,8 @@ The allow-lists add endpoint-specific rules:
 | `AllowFilterField(field, params operators)` | The field may be filtered with the given operators (`Equal` and `In` when none are given) and any value. |
 | `AllowFilterField(field, isValidValue, params operators)` | Same, accepting only values for which the predicate returns `true`. |
 | `AllowEnumFilterField<TEnum>(field, params operators)` | Same, accepting the member names of `TEnum` case-insensitively (not their numeric values). |
-| `AllowOrWithin(params string[] fields)` | A `filter` expression may join comparisons of the same field with `or`, for each field given. |
-| `AllowOrAcross(params string[] fields)` | A `filter` expression may join comparisons of any of these fields with `or`, across the fields and within each. Takes at least two fields. |
+| `AllowOrWithin(params string[] fields)` | A `filter` expression may join comparisons of the same field with `or`, for each field given. The fields must also be allowed with `AllowFilterField`. |
+| `AllowOrAcross(params string[] fields)` | A `filter` expression may join comparisons of any of these fields with `or`, across the fields and within each. Takes at least two fields, which must also be allowed with `AllowFilterField`. |
 
 How the allow-lists behave:
 

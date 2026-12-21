@@ -850,6 +850,7 @@ exception ที่ขอบเขต infrastructure, ความล้มเ�
 | response 400 ที่ว่างเปล่า | 400 | `Request.Invalid` |
 | response 401 ที่ว่างเปล่า | 401 | `Authentication.Unauthorized` |
 | response 403 ที่ว่างเปล่า | 403 | `Authorization.Forbidden` |
+| response 404 ที่ว่างเปล่า | 404 | `Resource.NotFound` |
 | response 405, 413, 415 หรือ 429 ที่ว่างเปล่า | ตามเดิม | `Request.MethodNotAllowed`, `Request.TooLarge`, `Request.UnsupportedMediaType`, `Request.RateLimited` |
 | `BadHttpRequestException` (body ผิดรูปแบบ) | status code ของ exception | รหัสของ status นั้น หรือ `Request.Invalid` |
 | exception ที่ไม่คาดคิด | 500 | `Server.UnexpectedError` |

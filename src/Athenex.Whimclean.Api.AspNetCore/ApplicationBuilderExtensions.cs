@@ -67,8 +67,9 @@ public static class ApplicationBuilderExtensions
     /// </summary>
     /// <remarks>
     /// Both parts only cover the middleware added after them. Call this
-    /// first in the pipeline, before forwarded headers, authentication,
-    /// tenant resolution and authorization: otherwise a 401 or 403 written
+    /// first in the pipeline (right after <c>UseForwardedHeaders</c> when
+    /// the application uses it), before authentication, tenant resolution
+    /// and authorization: otherwise a 401 or 403 written
     /// by the authorization middleware has no body, and an exception thrown
     /// by earlier middleware skips the shared error shape. Only the first
     /// call adds the middleware, so the later calls made by

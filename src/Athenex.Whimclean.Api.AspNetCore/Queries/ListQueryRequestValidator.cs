@@ -190,8 +190,10 @@ public abstract class ListQueryRequestValidator<TRequest> : AbstractValidator<TR
     /// Lets a <see cref="ListQueryRequest.Filter" /> expression join
     /// comparisons of the same field with <c>or</c>, for each of
     /// <paramref name="fields" />: <c>status eq 'A' or status eq 'B'</c>.
-    /// Without a call every <c>or</c> is rejected. The query must then
-    /// read <see cref="ListQueryOptions.Filter" /> rather than
+    /// Without a call every <c>or</c> is rejected. The fields must also be
+    /// allowed with <see cref="AllowFilterField(string, FilterOperator[])" />:
+    /// without an allowed field every expression is rejected. The query
+    /// must then read <see cref="ListQueryOptions.Filter" /> rather than
     /// <see cref="ListQueryOptions.Filters" />.
     /// </summary>
     protected void AllowOrWithin(params string[] fields)
@@ -210,8 +212,10 @@ public abstract class ListQueryRequestValidator<TRequest> : AbstractValidator<TR
     /// comparisons of any of <paramref name="fields" /> with <c>or</c>,
     /// across those fields and within each:
     /// <c>assignee eq 1 or leader eq 1</c>. An <c>or</c> that reaches a
-    /// field outside the set is still rejected. The query must then read
-    /// <see cref="ListQueryOptions.Filter" /> rather than
+    /// field outside the set is still rejected. The fields must also be
+    /// allowed with <see cref="AllowFilterField(string, FilterOperator[])" />:
+    /// without an allowed field every expression is rejected. The query
+    /// must then read <see cref="ListQueryOptions.Filter" /> rather than
     /// <see cref="ListQueryOptions.Filters" />.
     /// </summary>
     protected void AllowOrAcross(params string[] fields)
